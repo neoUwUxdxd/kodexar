@@ -18,6 +18,9 @@ function Est({ children, className = 'text-mute' }) {
   return <>{children} <span className={className}>{EST}</span></>
 }
 
+// Los paquetes no tienen días fijos: la entrega se confirma con el cliente.
+const deliveryText = (days) => (days ? `${days} días hábiles` : 'A confirmar')
+
 function makeFolio() {
   const bytes = new Uint8Array(4)
   crypto.getRandomValues(bytes)
@@ -67,9 +70,10 @@ function orderLines(o) {
     line,
     `Servicio:         ${o.category}`,
     o.game ? `Juego:            ${o.game}` : null,
-    `Módulos:`,
+    o.pkg ? `Paquete:          ${o.pkg}` : null,
+    o.pkg ? `Incluye:` : `Módulos:`,
     ...(o.modules.length ? o.modules.map((m) => `  • ${m}`) : ['  • Paquete base']),
-    `Entrega estimada: ${o.days} días hábiles`,
+    `Entrega estimada: ${deliveryText(o.days)}`,
     line,
     `Moneda:           ${o.currency}`,
     `Método de pago:   ${o.paymentLabel}`,
@@ -101,9 +105,10 @@ function buildOrderWhatsApp(o) {
     `⚙️ *PROYECTO*`,
     `*Servicio:* ${o.service}`,
     o.game ? `*Juego:* ${o.game}` : null,
-    `*Módulos:*`,
+    o.pkg ? `*Paquete:* ${o.pkg}` : null,
+    o.pkg ? `*Incluye:*` : `*Módulos:*`,
     ...(o.modules.length ? o.modules.map((m) => `• ${m}`) : ['• Paquete base']),
-    `*Entrega estimada:* ${o.days} días hábiles`,
+    `*Entrega estimada:* ${deliveryText(o.days)}`,
     '',
     `✅ *PAGO*`,
     `*Moneda:* ${o.currency}`,
@@ -178,6 +183,7 @@ export default function Checkout() {
   const [catId, setCatId] = useState('web')
   const [game, setGame] = useState('')
   const [features, setFeatures] = useState([])
+  const [pkgId, setPkgId] = useState('') // '' = personalizado (módulos sueltos)
   const [payment, setPayment] = useState('SPEI')
   const [form, setForm] = useState({ name: '', email: '', whatsapp: '', discord: '', details: '' })
   const [touched, setTouched] = useState({})
@@ -188,9 +194,10 @@ export default function Checkout() {
 
   const cat = CATALOG.find((c) => c.id === catId)
   const accent = DIVISIONS[cat.division].accent
-  const chosen = cat.features.filter((f) => features.includes(f.id))
-  const totalMxn = cat.basePrice + chosen.reduce((s, f) => s + f.price, 0)
-  const days = cat.baseDays + chosen.reduce((s, f) => s + f.days, 0)
+  const pkg = cat.packages?.find((p) => p.id === pkgId)
+  const chosen = pkg ? [] : cat.features.filter((f) => features.includes(f.id))
+  const totalMxn = pkg ? pkg.price : cat.basePrice + chosen.reduce((s, f) => s + f.price, 0)
+  const days = pkg ? null : cat.baseDays + chosen.reduce((s, f) => s + f.days, 0)
   const errors = useMemo(() => validate(form), [form])
   const contactOk = !errors.contact && !errors.whatsapp && !errors.discord
   const formOk = Object.keys(errors).length === 0
@@ -201,6 +208,7 @@ export default function Checkout() {
     if (id === catId) return
     setCatId(id)
     setFeatures([])
+    setPkgId('')
   }
 
   const goto = (s) => {
@@ -235,10 +243,11 @@ export default function Checkout() {
       email: form.email.trim(),
       whatsapp: form.whatsapp.trim(),
       discord: form.discord.trim(),
-      category: `${cat.emoji} ${cat.title}`,
+      category: `${cat.emoji} ${cat.title}${pkg ? ` · ${pkg.name}` : ''}`,
       service: cat.title,
+      pkg: pkg ? `${pkg.name} (${format(pkg.price)})` : '',
       game: cat.requiresGame ? game.trim() : '',
-      modules: chosen.map((f) => f.label),
+      modules: pkg ? pkg.includes : chosen.map((f) => f.label),
       days,
       currency,
       payment,
@@ -292,6 +301,7 @@ export default function Checkout() {
     setForm({ name: '', email: '', whatsapp: '', discord: '', details: '' })
     setTouched({})
     setFeatures([])
+    setPkgId('')
     setGame('')
     goto(0)
   }
@@ -383,6 +393,57 @@ export default function Checkout() {
                   </div>
                 )}
 
+                {cat.packages && (
+                  <>
+                    <h4 className="mt-6 mb-1 text-sm font-semibold text-white">Paquetes</h4>
+                    <p className="mb-3 text-xs text-mute">Elige un paquete cerrado o arma tu página a medida con módulos sueltos.</p>
+                    <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Paquete de página web">
+                      {cat.packages.map((p) => {
+                        const on = p.id === pkgId
+                        return (
+                          <button
+                            key={p.id}
+                            role="radio"
+                            aria-checked={on}
+                            onClick={() => setPkgId(p.id)}
+                            className={`flex flex-col rounded-xl border p-4 text-left transition ${on ? 'border-[var(--accent)] bg-[var(--accent)]/[0.08]' : 'border-line hover:border-line-strong'}`}
+                          >
+                            <span className="flex items-center justify-between gap-3">
+                              <span className="font-display font-semibold text-white">{p.name}</span>
+                              <span className={`grid size-5 shrink-0 place-items-center rounded-full border ${on ? 'border-[var(--accent)]' : 'border-line-strong'}`}>
+                                {on && <span className="size-2.5 rounded-full bg-[var(--accent)]" />}
+                              </span>
+                            </span>
+                            <span className="mt-1 font-mono text-lg font-bold text-white">
+                              <Est className="text-xs font-normal text-mute">{format(p.price)}</Est>
+                            </span>
+                            <ul className="mt-3 space-y-1.5 text-xs text-zinc-300">
+                              {p.includes.map((item) => (
+                                <li key={item} className="flex gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-[var(--accent)]" /> {item}</li>
+                              ))}
+                            </ul>
+                          </button>
+                        )
+                      })}
+                      <button
+                        role="radio"
+                        aria-checked={!pkg}
+                        onClick={() => setPkgId('')}
+                        className={`flex items-center justify-between gap-3 rounded-xl border p-4 text-left transition sm:col-span-2 ${!pkg ? 'border-[var(--accent)] bg-[var(--accent)]/[0.08]' : 'border-line hover:border-line-strong'}`}
+                      >
+                        <span>
+                          <span className="block font-display font-semibold text-white">Personalizado</span>
+                          <span className="mt-0.5 block text-xs text-mute">Arma tu página eligiendo los módulos que necesitas, desde <Est className="">{format(cat.basePrice)}</Est>.</span>
+                        </span>
+                        <span className={`grid size-5 shrink-0 place-items-center rounded-full border ${!pkg ? 'border-[var(--accent)]' : 'border-line-strong'}`}>
+                          {!pkg && <span className="size-2.5 rounded-full bg-[var(--accent)]" />}
+                        </span>
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {!pkg && <>
                 <h4 className="mt-6 mb-3 text-sm font-semibold text-white">Módulos y funciones</h4>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {cat.features.map((f) => {
@@ -403,6 +464,7 @@ export default function Checkout() {
                     )
                   })}
                 </div>
+                </>}
 
                 <div className="mt-6 flex justify-end">
                   <button
@@ -524,16 +586,24 @@ export default function Checkout() {
           <aside className="space-y-4 lg:sticky lg:top-24">
             <Panel className="p-5">
               <p className="font-mono text-[11px] tracking-widest text-[var(--accent)]">RESUMEN EN VIVO</p>
-              <p className="mt-2 font-display text-lg font-semibold text-white">{cat.emoji} {cat.title}</p>
+              <p className="mt-2 font-display text-lg font-semibold text-white">{cat.emoji} {cat.title}{pkg && ` · ${pkg.name}`}</p>
               {cat.requiresGame && <p className="text-sm text-mute">Juego: {game.trim() || '—'}</p>}
-              <ul className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
-                <li className="flex justify-between gap-3 text-zinc-300"><span>Paquete base</span><span className="shrink-0 font-mono"><Est>{format(cat.basePrice)}</Est></span></li>
-                {chosen.map((f) => (
-                  <li key={f.id} className="flex justify-between gap-3 text-zinc-400"><span className="min-w-0 truncate">{f.label}</span><span className="shrink-0 font-mono"><Est>+{format(f.price)}</Est></span></li>
-                ))}
-              </ul>
+              {pkg ? (
+                <ul className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm text-zinc-300">
+                  {pkg.includes.map((item) => (
+                    <li key={item} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-[var(--accent)]" /> {item}</li>
+                  ))}
+                </ul>
+              ) : (
+                <ul className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
+                  <li className="flex justify-between gap-3 text-zinc-300"><span>Paquete base</span><span className="shrink-0 font-mono"><Est>{format(cat.basePrice)}</Est></span></li>
+                  {chosen.map((f) => (
+                    <li key={f.id} className="flex justify-between gap-3 text-zinc-400"><span className="min-w-0 truncate">{f.label}</span><span className="shrink-0 font-mono"><Est>+{format(f.price)}</Est></span></li>
+                  ))}
+                </ul>
+              )}
               <div className="mt-4 border-t border-line pt-4">
-                <p className="flex items-center justify-between text-sm text-mute"><span className="flex items-center gap-1.5"><Clock className="size-4" /> Entrega estimada</span><span className="font-mono text-white">{days} días hábiles</span></p>
+                <p className="flex items-center justify-between text-sm text-mute"><span className="flex items-center gap-1.5"><Clock className="size-4" /> Entrega estimada</span><span className="font-mono text-white">{deliveryText(days)}</span></p>
                 <p className="mt-3 text-xs text-mute">Total estimado</p>
                 <p className="font-mono text-3xl font-bold text-white"><Est className="text-sm font-normal text-mute">{format(totalMxn)}</Est></p>
                 <p className="font-mono text-xs text-mute">≈ <Est className="">{formatMoney(totalMxn, currency === 'MXN' ? 'USD' : 'MXN')}</Est> · 1 USD = {PRICING.mxnPerUsd} MXN</p>
@@ -607,7 +677,7 @@ function Receipt({ order, copied, onCopy, onCopyMessage, onDownload, onReset }) 
           ['WhatsApp', order.whatsapp || '—'],
           ['Discord', order.discord || '—'],
           ['Servicio', order.category + (order.game ? ` · ${order.game}` : '')],
-          ['Entrega estimada', `${order.days} días hábiles`],
+          ['Entrega estimada', deliveryText(order.days)],
           ['Método de pago', order.paymentLabel],
           ['Total estimado', `${order.total} ${EST} · ≈ ${order.totalAlt} ${EST}`],
         ].map(([k, v]) => (
@@ -618,7 +688,7 @@ function Receipt({ order, copied, onCopy, onCopyMessage, onDownload, onReset }) 
         ))}
       </dl>
       <div className="border-t border-line p-5">
-        <p className="text-xs text-mute">Módulos</p>
+        <p className="text-xs text-mute">{order.pkg ? `Paquete ${order.pkg} · Incluye` : 'Módulos'}</p>
         <p className="mt-1 text-sm text-zinc-200">{order.modules.length ? order.modules.join(' · ') : 'Paquete base'}</p>
         <p className="mt-4 text-xs text-mute">Descripción</p>
         <p className="mt-1 text-sm whitespace-pre-line text-zinc-200">{order.details}</p>

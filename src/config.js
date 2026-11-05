@@ -71,6 +71,36 @@ export const CATALOG = [
       { id: 'motion', label: 'Animaciones premium e interacciones', price: 100, days: 2 },
       { id: 'cms', label: 'Blog / CMS autogestionable', price: 100, days: 2 },
     ],
+    // Paquetes cerrados (precio fijo en MXN). La entrega se confirma con el cliente.
+    packages: [
+      {
+        id: 'esencial',
+        name: 'Esencial',
+        price: 500,
+        includes: ['Una página con hasta 4 secciones', 'Diseño adaptable a celular', 'Botón de WhatsApp', 'Una ronda de ajustes'],
+      },
+      {
+        id: 'profesional',
+        name: 'Profesional',
+        price: 1000,
+        includes: ['Una página con hasta 6 secciones', 'Diseño más personalizado', 'Formulario de contacto', 'WhatsApp', 'Enlaces a redes sociales', 'Dos rondas de ajustes'],
+      },
+      {
+        id: 'premium',
+        name: 'Premium',
+        price: 1500,
+        includes: [
+          'Una página con hasta 8 secciones', 'Diseño personalizado', 'Adaptación a celular', 'Formulario de contacto', 'WhatsApp',
+          'Redes sociales', 'Galería', 'Testimonios', 'Animaciones sencillas', 'Tres rondas de ajustes',
+        ],
+      },
+      {
+        id: 'premium5',
+        name: 'Premium x5',
+        price: 5000,
+        includes: ['Hasta 5 páginas en total', 'Las mismas funciones que Premium', 'Tres rondas de ajustes'],
+      },
+    ],
   },
   {
     id: 'bot',
