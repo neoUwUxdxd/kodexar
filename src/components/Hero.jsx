@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowRight, Bot, Code2, Gamepad2, Globe } from 'lucide-react'
+import { ArrowDown, ArrowRight, Bot, Code2, Gamepad2, Globe, Play } from 'lucide-react'
 import { BRAND, DIVISIONS, LANGUAGES, PRICING, STATS } from '../config.js'
-import { Panel, Reveal } from './ui.jsx'
-import BlackHole, { holeGeometry } from './BlackHole.jsx'
+import { Panel, Reveal, Section } from './ui.jsx'
+import BlackHole, { fallProgress, holeGeometry } from './BlackHole.jsx'
 
 const TABS = [
   { n: '01', div: DIVISIONS.web, icon: Globe, title: 'Desarrollo Web', desc: 'Sitios de alta conversión, e-commerce y SaaS.' },
@@ -154,19 +154,44 @@ const LIVE = { web: WebLive, bots: BotLive, mods: ModLive, core: CoreLive }
 
 const SECRET = 'Radiación de Hawking detectada. Algo sí escapa del vacío: tus ideas, convertidas en código.'
 
+// ─────────────────────────────────────────────────────────────
+//  INICIO: agujero negro gigante al centro + título monumental.
+//  La sección mide 220svh y la escena se queda fija (sticky): al hacer
+//  scroll la cámara cae al agujero hasta que la oscuridad llena todo.
+// ─────────────────────────────────────────────────────────────
 export default function Hero() {
-  const [active, setActive] = useState(0)
-  const tab = TABS[active]
-  const Live = LIVE[tab.div.id]
   const pulse = useRef(0)
   const stage = useRef(null)
+  const fallRef = useRef(null)
   const clicks = useRef(0)
   const [bursts, setBursts] = useState([])
   const [secret, setSecret] = useState(false)
 
+  // El título es absorbido por el agujero mientras caes.
+  useEffect(() => {
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const f = fallProgress()
+      fallRef.current?.style.setProperty('--fall', f.toFixed(4))
+    }
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
+
   // Secreto: haz clic en el agujero negro varias veces.
   const onStageClick = (e) => {
-    if (e.target.closest('a, button, input, [role="tab"], [role="tablist"]')) return
+    if (window.scrollY > 40) return
+    if (e.target.closest('a, button, input')) return
     const r = stage.current.getBoundingClientRect()
     const g = holeGeometry(r.width, r.height)
     const x = e.clientX - r.left
@@ -184,21 +209,13 @@ export default function Hero() {
   }
 
   return (
-    <section
-      id="top"
-      onClick={onStageClick}
-      style={{ '--accent': tab.div.accent }}
-      className="relative overflow-hidden px-4 pt-[320px] pb-16 sm:px-6 sm:pt-[340px] lg:pt-44"
-    >
-      <div
-        ref={stage}
-        className="pointer-events-none absolute inset-x-0 top-0 h-[100svh] min-h-[640px] [mask-image:linear-gradient(#000_70%,transparent)]"
-      >
+    <section id="top" onClick={onStageClick} className="relative h-[220svh]" style={{ '--accent': '#FFB454' }}>
+      <div ref={stage} className="sticky top-0 h-[100svh] min-h-[560px] overflow-hidden">
         <BlackHole pulseRef={pulse} className="absolute inset-0 size-full" />
-        {/* protege la lectura del texto en escritorio */}
-        <div className="hero-shade absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(3,3,4,.85)_0%,rgba(3,3,4,.55)_38%,transparent_58%)] lg:block" />
+        {/* viñeta inferior para que el título se lea sobre el disco */}
+        <div className="hero-shade pointer-events-none absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-black via-black/70 to-transparent" />
         {bursts.map((b) => (
-          <span key={b.id} className="absolute" style={{ left: b.x, top: b.y }}>
+          <span key={b.id} className="pointer-events-none absolute" style={{ left: b.x, top: b.y }}>
             <span
               className="absolute top-0 left-0 rounded-full border-2 border-horizon"
               style={{ width: b.s * 2, height: b.s * 2, animation: 'shockwave 1s ease-out forwards' }}
@@ -212,38 +229,73 @@ export default function Hero() {
             ))}
           </span>
         ))}
+
+        <div className="hero-content absolute inset-0">
+          <div ref={fallRef} className="hero-fall flex h-full flex-col items-center justify-end px-4 pb-10 text-center sm:px-6 sm:pb-14">
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-black/50 px-3 py-1.5 font-mono text-[10px] tracking-[0.25em] text-mute uppercase backdrop-blur sm:text-[11px]">
+              <span className="text-amber">◉</span> {BRAND.name} <span className="text-white/20">//</span> <span className="sm:hidden">by {BRAND.owner}</span><span className="hidden sm:inline">{BRAND.role}</span>
+            </p>
+            <h1 className="font-display text-[10.5vw] leading-[0.95] font-extrabold tracking-[-0.02em] text-white uppercase sm:text-[7.4vw] lg:text-[5.7vw]">
+              <span className="block">Si se puede imaginar,</span>
+              <span className="text-accretion block">Kodexar lo programa.</span>
+            </h1>
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <a href="#cotizar" className="btn-horizon inline-flex items-center gap-2 rounded-xl px-6 py-3.5 font-semibold">
+                Cotizar mi proyecto <ArrowRight className="size-4" />
+              </a>
+              <a href="#manifiesto" className="group inline-flex items-center gap-2 rounded-xl border border-line-strong bg-black/50 px-6 py-3.5 font-semibold text-white backdrop-blur transition hover:border-amber/60">
+                <ArrowDown className="size-4 transition group-hover:translate-y-0.5" /> Caer al vacío
+              </a>
+            </div>
+            <p className="mt-6 hidden font-mono text-[10px] tracking-[0.3em] text-mute sm:block">DESLIZA PARA CRUZAR EL HORIZONTE</p>
+          </div>
+        </div>
       </div>
 
-      <div className="hero-content relative mx-auto max-w-6xl">
-        <Reveal>
-        <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-black/50 px-3 py-1.5 font-mono text-xs text-mute backdrop-blur">
-          <span className="text-[var(--accent)] transition-colors">◉</span> {tab.div.label} <span className="hidden text-white/20 sm:inline">|</span> <span className="hidden sm:inline">{BRAND.role}</span>
+      {secret && (
+        <div role="status" className="fixed inset-x-4 bottom-6 z-50 mx-auto max-w-md animate-fade-up rounded-2xl border border-amber/40 bg-black/90 p-4 text-center font-mono text-xs leading-relaxed text-horizon shadow-[0_0_40px_-8px_#FFA94D] backdrop-blur">
+          ✦ {SECRET}
+        </div>
+      )}
+    </section>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────
+//  ORIGEN: quién está detrás + panel interactivo de las 4 órbitas
+// ─────────────────────────────────────────────────────────────
+export function Presentation() {
+  const [active, setActive] = useState(0)
+  const tab = TABS[active]
+  const Live = LIVE[tab.div.id]
+
+  return (
+    <Section id="origen" accent={tab.div.accent}>
+      <Reveal className="max-w-4xl">
+        <p className="mb-6 inline-flex items-center gap-2 font-mono text-xs tracking-widest text-amber">
+          <span className="size-1.5 rounded-full bg-amber shadow-[0_0_12px_#FFA94D]" /> ORIGEN // QUIÉN ESTÁ DETRÁS
         </p>
-        <h1 className="max-w-[40rem] font-display text-[2.35rem] leading-[1.08] font-bold tracking-tight text-white sm:text-6xl lg:text-[4.1rem]">
-          Si se puede imaginar, <span className="text-accretion">Kodexar lo programa.</span>
-        </h1>
-        <p className="mt-5 font-mono text-sm tracking-wide text-horizon/80">Todo lo que cae aquí, sale convertido en código.</p>
-        </Reveal>
-        <Reveal delay={150}>
-        <p className="mt-5 max-w-xl text-lg leading-relaxed text-mute">
+        <p className="font-display text-2xl leading-snug font-medium text-zinc-300 sm:text-4xl sm:leading-tight">
           Soy <strong className="text-white">{BRAND.owner}</strong>, desarrollador y fundador de{' '}
-          <strong className="text-white">{BRAND.name}</strong>. Creo páginas web de alta conversión, bots de Discord a medida y mods
-          para cualquier videojuego en cualquier lenguaje de programación (atención en Español, English &amp; Français). No te lo
-          cuento: pruébalo aquí abajo.
+          <strong className="text-accretion">{BRAND.name}</strong>. Creo páginas web de alta conversión, bots de Discord a medida y mods
+          para cualquier videojuego, en cualquier lenguaje.
+        </p>
+        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-mute">
+          Atención en Español, English &amp; Français. No te lo cuento: pruébalo aquí abajo.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <a href="#cotizar" className="btn-horizon inline-flex items-center gap-2 rounded-xl px-5 py-3 font-semibold">
             Cotizar mi proyecto <ArrowRight className="size-4" />
           </a>
-          <a href="#web" className="group inline-flex items-center gap-2 rounded-xl border border-line-strong bg-black/50 px-5 py-3 font-semibold text-white backdrop-blur transition hover:border-amber/60">
-            <ArrowDown className="size-4 transition group-hover:translate-y-0.5" /> Descender
+          <a href="#web" className="inline-flex items-center gap-2 rounded-xl border border-line-strong bg-black/50 px-5 py-3 font-semibold text-white transition hover:border-amber/60">
+            <Play className="size-4" /> Probar demos en vivo
           </a>
         </div>
         <p className="mt-4 font-mono text-xs text-mute">🇲🇽 {PRICING.paymentNote}</p>
-        </Reveal>
+      </Reveal>
 
-        <Reveal delay={300}>
-        <Panel className="mt-20 grid overflow-hidden lg:mt-28 lg:grid-cols-[320px_1fr]">
+      <Reveal delay={200}>
+        <Panel className="mt-16 grid overflow-hidden lg:grid-cols-[320px_1fr]">
           <div role="tablist" aria-label="Órbitas" className="grid grid-cols-2 border-b border-line lg:grid-cols-1 lg:border-r lg:border-b-0">
             {TABS.map((t, i) => {
               const Icon = t.icon
@@ -274,26 +326,69 @@ export default function Hero() {
             <Live key={tab.div.id} />
           </div>
         </Panel>
-        </Reveal>
+      </Reveal>
+    </Section>
+  )
+}
 
-        <p className="mt-10 mb-3 flex items-center gap-2 font-mono text-[11px] tracking-[0.2em] text-amber/80">
-          <span className="size-1.5 rounded-full bg-amber shadow-[0_0_10px_#FFA94D]" /> LECTURAS DEL HORIZONTE
-        </p>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
+// ─────────────────────────────────────────────────────────────
+//  CIFRAS MONUMENTALES con conteo al aparecer
+// ─────────────────────────────────────────────────────────────
+function CountUp({ value }) {
+  const ref = useRef(null)
+  const m = /^(\d+)(.*)$/.exec(value)
+  const target = m ? Number(m[1]) : null
+  const [n, setN] = useState(target === null ? value : 0)
+
+  useEffect(() => {
+    if (target === null) return
+    const el = ref.current
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setN(target)
+      return
+    }
+    let raf = 0
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return
+      io.disconnect()
+      const t0 = performance.now()
+      const step = (now) => {
+        const p = Math.min(1, (now - t0) / 1400)
+        setN(Math.round(target * (1 - Math.pow(1 - p, 4))))
+        if (p < 1) raf = requestAnimationFrame(step)
+      }
+      raf = requestAnimationFrame(step)
+    }, { threshold: 0.4 })
+    io.observe(el)
+    return () => {
+      io.disconnect()
+      cancelAnimationFrame(raf)
+    }
+  }, [target])
+
+  return <span ref={ref} className="tabular-nums">{target === null ? value : `${n}${m[2]}`}</span>
+}
+
+export function Numbers() {
+  return (
+    <section className="relative px-4 py-28 sm:px-6 sm:py-40" aria-label="Lecturas del horizonte">
+      <div className="mx-auto max-w-6xl">
+        <Reveal>
+          <p className="mb-12 flex items-center gap-2 font-mono text-xs tracking-[0.25em] text-amber">
+            <span className="size-1.5 rounded-full bg-amber shadow-[0_0_10px_#FFA94D]" /> LECTURAS DEL HORIZONTE
+          </p>
+        </Reveal>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-14 sm:gap-x-10 sm:gap-y-20">
           {STATS.map((s, i) => (
-            <Reveal key={s.label} delay={420 + i * 90} className="bg-black/80 p-5">
-              <dt className="font-mono text-[11px] tracking-wide text-mute uppercase">{s.label}</dt>
-              <dd className="mt-1 font-display text-2xl font-bold text-horizon">{s.value}</dd>
+            <Reveal key={s.label} delay={i * 120} className="border-t border-line pt-6">
+              <dd className="text-accretion font-display text-[clamp(3.4rem,15vw,12rem)] leading-none font-extrabold tracking-tight drop-shadow-[0_0_30px_rgba(255,150,60,0.35)] lg:text-[clamp(4rem,11vw,11.5rem)]">
+                <CountUp value={s.value} />
+              </dd>
+              <dt className="mt-4 font-mono text-[11px] tracking-[0.2em] text-mute uppercase">{s.label}</dt>
             </Reveal>
           ))}
         </dl>
       </div>
-
-      {secret && (
-        <div role="status" className="fixed inset-x-4 bottom-6 z-50 mx-auto max-w-md animate-fade-up rounded-2xl border border-amber/40 bg-black/90 p-4 text-center font-mono text-xs leading-relaxed text-horizon shadow-[0_0_40px_-8px_#FFA94D] backdrop-blur">
-          ✦ {SECRET}
-        </div>
-      )}
     </section>
   )
 }

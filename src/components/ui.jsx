@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import DecodeText from './DecodeText.jsx'
 
 // Aparece con fade + desenfoque + desplazamiento al entrar en pantalla (una sola vez).
 export function Reveal({ as: Tag = 'div', delay = 0, className = '', style, children, ...rest }) {
@@ -53,7 +54,7 @@ export function Panel({ as: Tag = 'div', className = '', glow = true, children, 
 
 export function Section({ id, accent, className = '', children }) {
   return (
-    <section id={id} style={{ '--accent': accent }} className={`relative scroll-mt-24 px-4 py-24 sm:px-6 ${className}`}>
+    <section id={id} style={{ '--accent': accent }} className={`relative scroll-mt-24 px-4 py-28 sm:px-6 sm:py-40 ${className}`}>
       <div className="mx-auto max-w-6xl">{children}</div>
     </section>
   )
@@ -61,16 +62,16 @@ export function Section({ id, accent, className = '', children }) {
 
 export function SectionHeader({ label, title, desc, children }) {
   return (
-    <Reveal className="mb-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-      <div className="max-w-2xl">
+    <Reveal className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between sm:mb-16">
+      <div className="max-w-4xl">
         <p className="mb-4 inline-flex items-center gap-2 font-mono text-xs tracking-widest text-[var(--accent)]">
           <span className="size-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_12px_var(--accent)]" />
           {label}
         </p>
-        <h2 className="font-display text-[1.75rem] leading-[1.12] font-semibold tracking-tight text-white sm:text-[2.6rem]">
-          <span className="stretch">{title}</span>
+        <h2 className="font-display text-[2.1rem] leading-[1.04] font-extrabold tracking-[-0.02em] text-white sm:text-5xl lg:text-[4.2rem]">
+          <span className="stretch">{typeof title === 'string' ? <DecodeText text={title} /> : title}</span>
         </h2>
-        {desc && <p className="mt-4 text-base leading-relaxed text-mute sm:text-lg">{desc}</p>}
+        {desc && <p className="mt-5 max-w-2xl text-base leading-relaxed text-mute sm:text-lg">{desc}</p>}
       </div>
       {children}
     </Reveal>

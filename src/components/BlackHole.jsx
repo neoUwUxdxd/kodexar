@@ -205,15 +205,21 @@ function compile(gl, type, src) {
   return s
 }
 
-// Dónde va el agujero según el ancho: a la derecha en escritorio, arriba al centro en celular/tablet.
+// Encuadre final: centrado y dominando la pantalla, con espacio abajo para el título gigante.
 export function holeGeometry(w, h) {
-  if (w >= 1024) return { x: w * 0.76, y: Math.min(h * 0.48, 470), s: Math.min(w * 0.06, 96) }
-  return { x: w * 0.5, y: 200, s: Math.max(46, Math.min(w * 0.14, 74)) }
+  if (w >= 1024) return { x: w * 0.5, y: h * 0.4, s: Math.min(w * 0.075, h * 0.12) }
+  return { x: w * 0.5, y: h * 0.35, s: Math.min(w * 0.15, h * 0.075, 64) }
 }
 
-// Encuadre de la intro: centrado y más grande.
+// Encuadre de la intro: un poco más cerca y más abajo; la cámara retrocede al terminar.
 function introGeometry(w, h) {
-  return { x: w * 0.5, y: h * 0.44, s: Math.min(w * 0.11, h * 0.13) }
+  const g = holeGeometry(w, h)
+  return { x: g.x, y: h * 0.43, s: g.s * 1.25 }
+}
+
+// Caída al agujero: 0 arriba de la página → 1 cuando la sombra ya llenó la pantalla.
+export function fallProgress() {
+  return Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 1.2)))
 }
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x))
@@ -331,7 +337,8 @@ export default function BlackHole({ pulseRef, className = '' }) {
       const dt = Math.min((now - last) / 1000, 0.1)
       last = now
       const s = introState(introElapsed(now))
-      t += dt * s.speed
+      const fall = fallProgress()
+      t += dt * s.speed * (1 + fall * 2.5)
       clock += dt
       const inIntro = !introDone()
       mouse.mass += ((inIntro ? 0 : mouse.target) - mouse.mass) * Math.min(dt * 4, 1)
@@ -341,9 +348,10 @@ export default function BlackHole({ pulseRef, className = '' }) {
       const fin = holeGeometry(cssW, cssH)
       const ini = introGeometry(cssW, cssH)
       const drift = reduced ? 0 : 1
+      // y al hacer scroll, la cámara cae hacia la sombra hasta que llena la pantalla.
       const gx = lerp(ini.x, fin.x, s.cam) + Math.sin(clock * 0.11) * 4 * drift
-      const gy = lerp(ini.y, fin.y, s.cam) + Math.cos(clock * 0.09) * 3 * drift
-      const gs = lerp(ini.s, fin.s, s.cam) * s.grow
+      const gy = lerp(lerp(ini.y, fin.y, s.cam) + Math.cos(clock * 0.09) * 3 * drift, cssH * 0.5, smooth(0, 0.7, fall))
+      const gs = lerp(ini.s, fin.s, s.cam) * s.grow * (1 + 22 * Math.pow(fall, 2.4))
 
       gl.uniform1f(u.uPx, quality)
       gl.uniform1f(u.uTime, t)
@@ -381,9 +389,11 @@ export default function BlackHole({ pulseRef, className = '' }) {
     }
 
     let io
+    const onScrollStill = () => requestAnimationFrame(draw)
     if (reduced) {
-      requestAnimationFrame(draw) // un solo cuadro, imagen fija
+      requestAnimationFrame(draw) // imagen fija; solo se redibuja al hacer scroll
       visible = false
+      window.addEventListener('scroll', onScrollStill, { passive: true })
     } else {
       io = new IntersectionObserver(([e]) => {
         visible = e.isIntersecting
@@ -401,6 +411,7 @@ export default function BlackHole({ pulseRef, className = '' }) {
       ro.disconnect()
       io?.disconnect()
       document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('scroll', onScrollStill)
       window.removeEventListener('pointermove', onMove)
       document.removeEventListener('pointerleave', onLeave)
       gl.getExtension('WEBGL_lose_context')?.loseContext()

@@ -2,7 +2,12 @@ import { Mail } from 'lucide-react'
 import { BRAND, PRICING } from './config.js'
 import { CurrencyProvider } from './currency.jsx'
 import Navbar, { Logo } from './components/Navbar.jsx'
-import Hero from './components/Hero.jsx'
+import Hero, { Numbers, Presentation } from './components/Hero.jsx'
+import Manifesto from './components/Manifesto.jsx'
+import Marquee from './components/Marquee.jsx'
+import Process from './components/Process.jsx'
+import Signature from './components/Signature.jsx'
+import Cursor from './components/Cursor.jsx'
 import WebShowcase from './components/WebShowcase.jsx'
 import DiscordSim from './components/DiscordSim.jsx'
 import ModsLab from './components/ModsLab.jsx'
@@ -15,7 +20,7 @@ import Intro from './components/Intro.jsx'
 
 function Footer() {
   return (
-    <footer className="relative px-4 pt-20 pb-12 sm:px-6">
+    <footer className="relative px-4 pt-16 pb-12 sm:px-6">
       <span
         aria-hidden="true"
         className="absolute inset-x-0 top-0 h-px"
@@ -54,13 +59,20 @@ export default function App() {
       <Intro />
       <Navbar />
       <DepthMeter />
+      <Cursor />
       <main>
         <Hero />
+        <Manifesto />
+        <Presentation />
+        <Numbers />
         <WebShowcase />
         <DiscordSim />
         <ModsLab />
+        <Marquee />
         <PolyglotMatrix />
+        <Process />
         <Checkout />
+        <Signature />
       </main>
       <Footer />
     </CurrencyProvider>
