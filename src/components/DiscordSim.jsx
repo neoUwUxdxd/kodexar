@@ -157,7 +157,7 @@ function Avatar({ bot }) {
 function Message({ m, onClick }) {
   const embed = m.cmd ? buildEmbed(m.cmd, m.state) : null
   return (
-    <div className={`group flex gap-4 px-4 py-1.5 hover:bg-[#2E3035] ${m.ephemeral ? 'bg-[#5865F2]/[0.06]' : ''}`}>
+    <div className={`group flex gap-4 px-4 py-1.5 hover:bg-[#2E3035] ${m.bot ? 'animate-signal' : ''} ${m.ephemeral ? 'bg-[#5865F2]/[0.06]' : ''}`}>
       <Avatar bot={m.bot} />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2">
@@ -281,12 +281,26 @@ export default function DiscordSim() {
   return (
     <Section id="bots" accent={DIVISIONS.bots.accent}>
       <SectionHeader
-        label="KODEXAR // BOTS — Cualquier Función"
-        title="Un Discord real, dentro de esta página."
+        label="ÓRBITA II // BOTS — Señal interceptada"
+        title="Una señal real, desde dentro del vacío."
         desc="Ejecuta comandos slash y presiona los botones de los embeds. Todo responde en tiempo real, igual que en tu servidor."
       />
 
-      <Reveal delay={120} className="flex h-[640px] overflow-hidden rounded-2xl border border-line bg-[#313338] font-sans shadow-2xl shadow-black/60">
+      <Reveal delay={120} className="overflow-hidden rounded-2xl border border-[var(--accent)]/25 shadow-[0_0_60px_-20px_var(--accent)]">
+        <div className="flex items-center gap-3 border-b border-[var(--accent)]/20 bg-black/80 px-4 py-2.5 font-mono text-[11px] tracking-wider text-[var(--accent)]">
+          <span className="relative flex size-2">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--accent)] opacity-60" />
+            <span className="relative inline-flex size-2 rounded-full bg-[var(--accent)]" />
+          </span>
+          SEÑAL INTERCEPTADA
+          <span className="hidden text-mute sm:inline">· origen: Kodexar Lab · 128 servidores · latencia 42 ms</span>
+          <span className="ml-auto flex items-end gap-0.5" aria-hidden="true">
+            {[0.4, 0.7, 1, 0.55].map((h, i) => (
+              <span key={i} className="w-1 animate-pulse rounded-sm bg-[var(--accent)]" style={{ height: `${h * 12}px`, animationDelay: `${i * 0.2}s` }} />
+            ))}
+          </span>
+        </div>
+        <div className="flex h-[640px] bg-[#313338] font-sans">
         {/* Servidores */}
         <div className="hidden w-[72px] shrink-0 flex-col items-center gap-2 bg-[#1E1F22] py-3 sm:flex">
           <span className="grid size-12 place-items-center rounded-2xl bg-[#5865F2] font-display font-bold text-white">K</span>
@@ -372,6 +386,7 @@ export default function DiscordSim() {
               <button type="submit" aria-label="Enviar" className="text-[#B5BAC1] hover:text-white"><SendHorizontal className="size-5" /></button>
             </div>
           </form>
+        </div>
         </div>
       </Reveal>
     </Section>

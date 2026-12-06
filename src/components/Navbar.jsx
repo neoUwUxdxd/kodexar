@@ -12,10 +12,12 @@ const LINKS = [
 export function Logo({ compact = false }) {
   return (
     <a href="#top" className="group flex items-center gap-2.5" aria-label="KODEXAR inicio">
-      <span className="relative grid size-8 place-items-center rounded-lg border border-line-strong bg-carbon">
-        <svg viewBox="0 0 64 64" className="size-5" aria-hidden="true">
-          <path d="M20 16v32M20 32l16-16M26 27l12 21" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <circle cx="46" cy="44" r="5" fill="var(--accent, #8B5CF6)" />
+      <span className="relative grid size-8 place-items-center rounded-lg border border-line-strong bg-black">
+        <svg viewBox="0 0 64 64" className="size-6" aria-hidden="true">
+          <path d="M20 16v32M20 32l16-16M26 27l12 21" stroke="#FFE8C2" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          {/* mini agujero negro: sombra con anillo de fotones */}
+          <ellipse cx="46" cy="45" rx="13" ry="3" fill="none" stroke="#FFA94D" strokeOpacity=".8" strokeWidth="2" />
+          <circle cx="46" cy="45" r="6.5" fill="#000" stroke="#FFE8C2" strokeWidth="2" />
         </svg>
       </span>
       <span className="leading-none">
@@ -40,10 +42,16 @@ export default function Navbar() {
   return (
     <header className="fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-4">
       <nav
-        className={`mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border px-3 py-2 backdrop-blur-xl transition sm:px-4 ${
-          scrolled ? 'border-line-strong bg-obsidian/80 shadow-2xl shadow-black/50' : 'border-line bg-obsidian/40'
+        className={`relative mx-auto flex max-w-6xl items-center justify-between gap-2 px-2 py-2 transition duration-500 sm:gap-3 sm:px-4 ${
+          scrolled ? 'rounded-2xl bg-black/75 shadow-2xl shadow-black/60 backdrop-blur-xl' : 'bg-transparent'
         }`}
       >
+        {/* línea fina de luz */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-6 bottom-0 h-px transition-opacity duration-500 ${scrolled ? 'opacity-100' : 'opacity-60'}`}
+          style={{ background: 'linear-gradient(90deg, transparent, rgba(255,180,84,.55) 30%, rgba(255,232,194,.9) 50%, rgba(255,180,84,.55) 70%, transparent)' }}
+        />
         <Logo />
 
         <ul className="hidden items-center gap-1 lg:flex">
@@ -57,15 +65,15 @@ export default function Navbar() {
         </ul>
 
         <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-2 rounded-full border border-web/25 bg-web/10 px-3 py-1 text-xs text-emerald-300 md:inline-flex">
+          <span className="hidden items-center gap-2 rounded-full border border-amber/25 bg-amber/[0.07] px-3 py-1 font-mono text-[11px] tracking-wide text-horizon md:inline-flex">
             <span className="relative flex size-2">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-web opacity-60" />
-              <span className="relative inline-flex size-2 rounded-full bg-web" />
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber opacity-50 [animation-duration:2.4s]" />
+              <span className="relative inline-flex size-2 rounded-full bg-amber" />
             </span>
-            🟢 {BRAND.owner} disponible para proyectos
+            Señal activa · {BRAND.owner} disponible
           </span>
 
-          <div role="group" aria-label="Moneda" className="flex rounded-xl border border-line bg-carbon p-0.5 font-mono text-xs">
+          <div role="group" aria-label="Moneda" className="flex rounded-xl border border-line bg-black/60 p-0.5 font-mono text-xs">
             {[
               { id: 'MXN', flag: '🇲🇽' },
               { id: 'USD', flag: '🇺🇸' },
@@ -75,17 +83,17 @@ export default function Navbar() {
                 onClick={() => setCurrency(c.id)}
                 aria-pressed={currency === c.id}
                 className={`rounded-lg px-2.5 py-1.5 transition ${
-                  currency === c.id ? 'bg-white text-obsidian' : 'text-mute hover:text-white'
+                  currency === c.id ? 'bg-horizon text-obsidian' : 'text-mute hover:text-white'
                 }`}
               >
-                {c.flag} {c.id}
+                <span className="hidden min-[400px]:inline">{c.flag} </span>{c.id}
               </button>
             ))}
           </div>
 
           <a
             href="#cotizar"
-            className="hidden rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-obsidian transition hover:bg-zinc-200 sm:inline-block"
+            className="btn-horizon rounded-xl px-3 py-2 text-sm font-semibold sm:px-3.5"
           >
             Cotizar
           </a>

@@ -119,9 +119,6 @@ function Scene({ modded, opts, eco }) {
             <animate attributeName="cy" values={`${(i * 53) % 330};${((i * 53) % 330) + 30};${(i * 53) % 330}`} dur={`${3 + (i % 4)}s`} repeatCount="indefinite" />
           </circle>
         ))}
-      {!modded && (
-        <text x="20" y="32" fill="#E5E7EB" fontFamily="JetBrains Mono" fontSize="14">VANILLA · {eco.games[0]}</text>
-      )}
     </svg>
   )
 }
@@ -153,9 +150,9 @@ export default function ModsLab() {
   return (
     <Section id="mods" accent={DIVISIONS.mods.accent}>
       <SectionHeader
-        label="KODEXAR // MODS — Para Cualquier Juego"
-        title="Banco de pruebas multi-motor."
-        desc="Java, C++, Lua, Luau y C#. Arrastra el comparador para ver la diferencia entre el juego original y un mod de Kodexar, y mide el rendimiento en vivo."
+        label="ÓRBITA III // MODS — Esfera de fotones"
+        title="Antes y después del horizonte."
+        desc="Java, C++, Lua, Luau y C#. Arrastra el horizonte de sucesos para ver la diferencia entre el juego original y un mod de Kodexar, y mide el rendimiento en vivo."
       >
         <Segmented
           label="Ecosistema"
@@ -192,15 +189,21 @@ export default function ModsLab() {
                 </div>
               )}
             </div>
-            <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_12px_white]" style={{ left: `${split}%` }}>
-              <span className="absolute top-1/2 left-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-obsidian shadow-lg">
+            {/* El horizonte de sucesos */}
+            <div
+              className="pointer-events-none absolute inset-y-0 w-[3px] -translate-x-1/2 bg-gradient-to-b from-transparent via-horizon to-transparent shadow-[0_0_14px_#FFB454,0_0_42px_#FF7A45]"
+              style={{ left: `${split}%` }}
+            >
+              <span className="absolute top-1/2 left-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black text-horizon shadow-[0_0_0_2px_#FFE8C2,0_0_24px_4px_#FFA94D]">
                 <MoveHorizontal className="size-4" />
               </span>
             </div>
+            <span className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-black/65 px-2 py-1 font-mono text-[10px] tracking-widest text-zinc-300 backdrop-blur">◐ ANTES DE CAER<span className="hidden sm:inline"> · VANILLA {eco.games[game]}</span></span>
+            <span className="pointer-events-none absolute right-3 bottom-3 rounded-md bg-black/65 px-2 py-1 font-mono text-[10px] tracking-widest text-[var(--accent)] backdrop-blur"><span className="hidden sm:inline">DESPUÉS DE </span>KODEXAR ◑</span>
             <input
               type="range" min="0" max="100" value={split}
               onChange={(e) => setSplit(Number(e.target.value))}
-              aria-label="Comparador Vanilla vs Kodexar Modded"
+              aria-label="Horizonte de sucesos: juego original contra mod de Kodexar"
               className="absolute inset-0 size-full cursor-ew-resize opacity-0"
             />
           </div>
@@ -227,23 +230,23 @@ export default function ModsLab() {
               <Segmented size="sm" label="Modo" value={mode} onChange={setMode} options={[{ value: 'vanilla', label: 'Vanilla' }, { value: 'modded', label: 'Modded' }]} />
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2">
-              <div className="rounded-xl border border-line bg-obsidian p-3">
+              <div className="rounded-xl border border-line bg-black/60 p-3">
                 <p className="text-[11px] text-mute">FPS</p>
                 <p className="font-mono text-2xl font-bold text-white">{fps}</p>
                 <p className={`font-mono text-[11px] ${modded ? 'text-amber-300' : 'text-mute'}`}>{modded ? '+144 FPS' : 'base'}</p>
               </div>
-              <div className="rounded-xl border border-line bg-obsidian p-3">
+              <div className="rounded-xl border border-line bg-black/60 p-3">
                 <p className="flex items-center gap-1 text-[11px] text-mute"><Cpu className="size-3" /> CPU/tick</p>
                 <p className="font-mono text-2xl font-bold text-white">{modded ? '0.01' : eco.base.cpu.toFixed(2)}</p>
                 <p className="font-mono text-[11px] text-mute">ms</p>
               </div>
-              <div className="rounded-xl border border-line bg-obsidian p-3">
+              <div className="rounded-xl border border-line bg-black/60 p-3">
                 <p className="flex items-center gap-1 text-[11px] text-mute"><MemoryStick className="size-3" /> RAM</p>
                 <p className="font-mono text-2xl font-bold text-white">{(modded ? eco.base.ram * 0.62 : eco.base.ram).toFixed(1)}</p>
                 <p className="font-mono text-[11px] text-mute">GB</p>
               </div>
             </div>
-            <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="mt-3 h-24 w-full rounded-lg border border-line bg-obsidian">
+            <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="mt-3 h-24 w-full rounded-lg border border-line bg-black/60">
               <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="0.8" vectorEffect="non-scaling-stroke" />
               <line x1="0" x2="100" y1={40 - (60 / maxY) * 38} y2={40 - (60 / maxY) * 38} stroke="rgba(255,255,255,0.15)" strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />
             </svg>

@@ -24,11 +24,13 @@ export const PRICING = {
     'Pago preferente vía Transferencia Bancaria (SPEI México) y disponible en USD internacional',
 }
 
+// Cada división es una órbita alrededor del agujero negro: mientras más cerca del centro,
+// más profunda (y más corrida al rojo) es su luz.
 export const DIVISIONS = {
-  web: { id: 'web', label: 'KODEXAR // WEB', short: 'Desarrollo Web', accent: '#10B981', emoji: '🌐' },
-  bots: { id: 'bots', label: 'KODEXAR // BOTS', short: 'Discord Bots', accent: '#5865F2', emoji: '🤖' },
-  mods: { id: 'mods', label: 'KODEXAR // MODS', short: 'Mods Multi-Juego', accent: '#F59E0B', emoji: '🎮' },
-  core: { id: 'core', label: 'KODEXAR // CORE', short: 'Ingeniería Políglota', accent: '#8B5CF6', emoji: '⚡' },
+  web: { id: 'web', label: 'ÓRBITA I // WEB', orbit: 'Órbita I', short: 'Desarrollo Web', accent: '#FFB454', emoji: '🌐' },
+  bots: { id: 'bots', label: 'ÓRBITA II // BOTS', orbit: 'Órbita II', short: 'Discord Bots', accent: '#9DB4FF', emoji: '🤖' },
+  mods: { id: 'mods', label: 'ÓRBITA III // MODS', orbit: 'Órbita III', short: 'Mods Multi-Juego', accent: '#FF7A45', emoji: '🎮' },
+  core: { id: 'core', label: 'ÓRBITA IV // CORE', orbit: 'Órbita IV', short: 'Ingeniería Políglota', accent: '#FFE2A8', emoji: '⚡' },
 }
 
 export const PAYMENT_METHODS = [
@@ -177,7 +179,7 @@ export const LANGUAGES = [
 
 export const STATS = [
   { value: '10+', label: 'Lenguajes dominados' },
-  { value: '4', label: 'Divisiones de ingeniería' },
+  { value: '4', label: 'Órbitas de ingeniería' },
   { value: '24h', label: 'Respuesta a solicitudes' },
   { value: '∞', label: 'Juegos soportados' },
 ]

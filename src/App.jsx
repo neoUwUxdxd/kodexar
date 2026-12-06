@@ -9,21 +9,37 @@ import ModsLab from './components/ModsLab.jsx'
 import PolyglotMatrix from './components/PolyglotMatrix.jsx'
 import Checkout from './components/Checkout.jsx'
 import { Reveal } from './components/ui.jsx'
+import Cosmos from './components/Cosmos.jsx'
+import DepthMeter from './components/DepthMeter.jsx'
 
 function Footer() {
   return (
-    <footer className="border-t border-line px-4 py-12 sm:px-6">
-      <Reveal className="mx-auto flex max-w-6xl flex-col gap-6 md:flex-row md:items-center md:justify-between">
-        <div>
-          <Logo />
-          <p className="mt-3 max-w-sm text-sm text-mute">{BRAND.tagline}. Web, bots, mods y software en cualquier lenguaje.</p>
-        </div>
-        <div className="space-y-2 text-sm md:text-right">
-          <a href={`mailto:${BRAND.email}`} className="inline-flex items-center gap-2 font-mono text-white hover:text-[var(--accent)]">
-            <Mail className="size-4" /> {BRAND.email}
-          </a>
-          <p className="font-mono text-xs text-mute">🇲🇽 {PRICING.paymentNote}</p>
-          <p className="font-mono text-xs text-mute">© {new Date().getFullYear()} {BRAND.name} · {BRAND.owner}</p>
+    <footer className="relative px-4 pt-20 pb-12 sm:px-6">
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-px"
+        style={{ background: 'linear-gradient(90deg, transparent, rgba(255,180,84,.5), rgba(255,232,194,.9), rgba(255,180,84,.5), transparent)' }}
+      />
+      <Reveal className="mx-auto max-w-6xl">
+        <p className="mb-3 flex items-center gap-2 font-mono text-[11px] tracking-[0.25em] text-amber/80">
+          <span className="size-1.5 rounded-full bg-amber shadow-[0_0_10px_#FFA94D]" /> MÁS ALLÁ DEL HORIZONTE
+        </p>
+        <p className="max-w-2xl font-display text-2xl leading-snug font-semibold text-white sm:text-3xl">
+          Nada escapa de un agujero negro. <span className="text-accretion">Excepto tu proyecto terminado.</span>
+        </p>
+        <div className="mt-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div>
+            <Logo />
+            <p className="mt-3 max-w-sm text-sm text-mute">{BRAND.tagline}. Web, bots, mods y software en cualquier lenguaje.</p>
+          </div>
+          <div className="space-y-2 text-sm md:text-right">
+            <a href={`mailto:${BRAND.email}`} className="inline-flex items-center gap-2 font-mono text-white hover:text-amber">
+              <Mail className="size-4" /> {BRAND.email}
+            </a>
+            <p className="font-mono text-xs text-mute">🇲🇽 {PRICING.paymentNote}</p>
+            <p className="font-mono text-xs text-mute">Coordenadas: México · Tierra · Vía Láctea</p>
+            <p className="font-mono text-xs text-mute">© {new Date().getFullYear()} {BRAND.name} · {BRAND.owner}</p>
+          </div>
         </div>
       </Reveal>
     </footer>
@@ -33,7 +49,9 @@ function Footer() {
 export default function App() {
   return (
     <CurrencyProvider>
+      <Cosmos />
       <Navbar />
+      <DepthMeter />
       <main>
         <Hero />
         <WebShowcase />

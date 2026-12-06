@@ -8,6 +8,7 @@ import { formatMoney, useCurrency } from '../currency.jsx'
 import { Panel, Reveal, Section, SectionHeader } from './ui.jsx'
 
 const STEPS = ['Configuración', 'Método de pago', 'Checkout']
+const STEP_SUB = ['Masa', 'Energía', 'Horizonte']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const DISCORD_RE = /^@?[a-zA-Z0-9_.]{2,32}(#\d{4})?$/
 const FOLIO_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -173,7 +174,7 @@ function Field({ id, label, icon: Icon, error, hint, ok, children }) {
 }
 
 const inputCls = (bad) =>
-  `w-full rounded-xl border bg-obsidian px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 ${
+  `w-full rounded-xl border bg-black/70 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 ${
     bad ? 'border-red-500/70 ring-2 ring-red-500/15' : 'border-line'
   }`
 
@@ -190,6 +191,7 @@ export default function Checkout() {
   const [order, setOrder] = useState(null)
   const [copied, setCopied] = useState(false)
   const [history, setHistory] = useState(loadHistory)
+  const [crossing, setCrossing] = useState(false)
   const topRef = useRef(null)
 
   const cat = CATALOG.find((c) => c.id === catId)
@@ -266,7 +268,15 @@ export default function Checkout() {
     setHistory(next)
     saveHistory(next)
     setOrder(record)
-    goto(3)
+    // Cruzar el horizonte: animación corta. WhatsApp ya se abrió arriba, en el mismo clic.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      goto(3)
+      return
+    }
+    setCrossing(true)
+    setTimeout(() => goto(3), 900)
+    setTimeout(() => setCrossing(false), 2300)
   }
 
   const receiptText = order ? buildReceiptText(order) : ''
@@ -315,7 +325,7 @@ export default function Checkout() {
     <Section id="cotizar" accent={accent}>
       <div ref={topRef} className="scroll-mt-28" />
       <SectionHeader
-        label="SISTEMA DE COMPRA // KODEXAR"
+        label="SINGULARIDAD // CRUZAR EL HORIZONTE"
         title="Cotiza, configura y envía tu pedido."
         desc={`Precio y tiempo de entrega calculados en vivo. Tu solicitud llega directo al WhatsApp de ${BRAND.owner}: ${BRAND.whatsappDisplay}.`}
       />
@@ -332,11 +342,11 @@ export default function Checkout() {
                   i === step ? 'border-[var(--accent)]/60 bg-[var(--accent)]/[0.08]' : i < step ? 'border-line hover:border-line-strong' : 'border-line opacity-50'
                 }`}
               >
-                <span className={`grid size-7 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold ${i < step ? 'bg-[var(--accent)] text-obsidian' : i === step ? 'bg-white text-obsidian' : 'bg-white/5 text-mute'}`}>
+                <span className={`grid size-7 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold ${i < step ? 'bg-[var(--accent)] text-obsidian' : i === step ? 'bg-horizon text-obsidian' : 'bg-white/5 text-mute'}`}>
                   {i < step ? <Check className="size-4" /> : i + 1}
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-mono text-[10px] text-mute">PASO {i + 1}</span>
+                  <span className="block font-mono text-[10px] text-mute">PASO {i + 1}<span className="hidden sm:inline"> · {STEP_SUB[i].toUpperCase()}</span></span>
                   <span className="block truncate text-sm font-semibold text-white">{s}</span>
                 </span>
               </button>
@@ -469,7 +479,7 @@ export default function Checkout() {
                 <div className="mt-6 flex justify-end">
                   <button
                     onClick={() => (gameMissing ? setTouched((t) => ({ ...t, game: true })) : goto(1))}
-                    className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-obsidian transition hover:bg-zinc-200"
+                    className="btn-horizon inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold"
                   >
                     Continuar al pago <ArrowRight className="size-4" />
                   </button>
@@ -496,7 +506,7 @@ export default function Checkout() {
                         <span className="flex-1">
                           <span className="flex flex-wrap items-center gap-2 font-semibold text-white">
                             {m.title}
-                            <span className={`rounded-md px-2 py-0.5 font-mono text-[10px] ${m.id === 'SPEI' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/10 text-zinc-300'}`}>{m.badge}</span>
+                            <span className={`rounded-md px-2 py-0.5 font-mono text-[10px] ${m.id === 'SPEI' ? 'bg-amber/15 text-amber' : 'bg-white/10 text-zinc-300'}`}>{m.badge}</span>
                           </span>
                           <span className="mt-1 block text-sm text-mute">{m.desc}</span>
                           <span className="mt-2 block font-mono text-sm text-zinc-200"><Est>{formatMoney(totalMxn, m.currency)}</Est></span>
@@ -510,7 +520,7 @@ export default function Checkout() {
                 </div>
                 <div className="mt-6 flex justify-between">
                   <button onClick={() => goto(0)} className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-3 text-sm text-zinc-300 hover:border-line-strong"><ArrowLeft className="size-4" /> Atrás</button>
-                  <button onClick={() => goto(2)} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-obsidian transition hover:bg-zinc-200">
+                  <button onClick={() => goto(2)} className="btn-horizon inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold">
                     Continuar <ArrowRight className="size-4" />
                   </button>
                 </div>
@@ -569,11 +579,11 @@ export default function Checkout() {
                     type="submit"
                     aria-disabled={!formOk}
                     className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition ${
-                      formOk ? 'bg-[var(--accent)] text-obsidian hover:brightness-110' : 'bg-white/10 text-zinc-400'
+                      formOk ? 'btn-horizon' : 'bg-white/10 text-zinc-400'
                     }`}
                   >
                     {formOk ? (
-                      <><Send className="size-4" /> Confirmar Pedido y Enviar por WhatsApp</>
+                      <><Send className="size-4" /> Cruzar el horizonte: enviar por WhatsApp</>
                     ) : (
                       <><Lock className="size-4" /> Completa tus datos para enviar</>
                     )}
@@ -585,7 +595,7 @@ export default function Checkout() {
 
           <aside className="space-y-4 lg:sticky lg:top-24">
             <Panel className="p-5">
-              <p className="font-mono text-[11px] tracking-widest text-[var(--accent)]">RESUMEN EN VIVO</p>
+              <p className="font-mono text-[11px] tracking-widest text-[var(--accent)]">MASA DEL PROYECTO · EN VIVO</p>
               <p className="mt-2 font-display text-lg font-semibold text-white">{cat.emoji} {cat.title}{pkg && ` · ${pkg.name}`}</p>
               {cat.requiresGame && <p className="text-sm text-mute">Juego: {game.trim() || '—'}</p>}
               {pkg ? (
@@ -605,12 +615,12 @@ export default function Checkout() {
               <div className="mt-4 border-t border-line pt-4">
                 <p className="flex items-center justify-between text-sm text-mute"><span className="flex items-center gap-1.5"><Clock className="size-4" /> Entrega estimada</span><span className="font-mono text-white">{deliveryText(days)}</span></p>
                 <p className="mt-3 text-xs text-mute">Total estimado</p>
-                <p className="font-mono text-3xl font-bold text-white"><Est className="text-sm font-normal text-mute">{format(totalMxn)}</Est></p>
+                <p key={`${totalMxn}-${currency}`} className="origin-left animate-mass font-mono text-3xl font-bold text-white"><Est className="text-sm font-normal text-mute">{format(totalMxn)}</Est></p>
                 <p className="font-mono text-xs text-mute">≈ <Est className="">{formatMoney(totalMxn, currency === 'MXN' ? 'USD' : 'MXN')}</Est> · 1 USD = {PRICING.mxnPerUsd} MXN</p>
               </div>
-              <div className="mt-4 rounded-xl bg-emerald-500/10 p-3 text-xs text-emerald-200">
+              <div className="mt-4 rounded-xl border border-amber/20 bg-amber/[0.07] p-3 text-xs text-horizon/90">
                 🇲🇽 {PRICING.paymentNote}.
-                <span className="mt-1 block text-emerald-200/70">Método elegido: <b>{payment === 'SPEI' ? 'SPEI (MXN)' : 'USD internacional'}</b></span>
+                <span className="mt-1 block text-horizon/60">Método elegido: <b>{payment === 'SPEI' ? 'SPEI (MXN)' : 'USD internacional'}</b></span>
               </div>
             </Panel>
 
@@ -622,7 +632,7 @@ export default function Checkout() {
                 </div>
                 <ul className="mt-3 space-y-2">
                   {history.map((h) => (
-                    <li key={h.folio} className="rounded-lg border border-line bg-obsidian p-3 text-xs">
+                    <li key={h.folio} className="rounded-lg border border-line bg-black/60 p-3 text-xs">
                       <p className="flex justify-between font-mono"><b className="text-white">#{h.folio}</b><span className="text-zinc-300"><Est>{h.total}</Est></span></p>
                       <p className="mt-1 text-mute">{h.category} · {h.payment} · {h.date}</p>                    </li>
                   ))}
@@ -632,7 +642,9 @@ export default function Checkout() {
           </aside>
         </div>
       )}
-      </Reveal>    </Section>
+      </Reveal>
+      {crossing && <Crossing />}
+    </Section>
   )
 }
 
@@ -644,7 +656,7 @@ function Receipt({ order, copied, onCopy, onCopyMessage, onDownload, onReset }) 
     <Panel glow={false} className="mx-auto max-w-3xl animate-fade-up overflow-hidden">
       <div className="border-b border-line bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--accent)_20%,transparent),transparent_70%)] p-6 text-center sm:p-10">
         <MessageCircle className="mx-auto size-14 text-[var(--accent)]" />
-        <p className="mt-4 font-mono text-xs tracking-widest text-mute">RECIBO DE ORDEN · LISTO PARA ENVIAR</p>
+        <p className="mt-4 font-mono text-xs tracking-widest text-mute">TRANSMISIÓN RECIBIDA · RECIBO DE ORDEN</p>
         <h3 className="mt-1 font-mono text-3xl font-bold text-white sm:text-4xl">#{order.folio}</h3>
         <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-zinc-300">
           Abrimos WhatsApp con tu pedido ya escrito para <b className="text-white">{BRAND.whatsappDisplay}</b>. Solo presiona <b className="text-white">Enviar</b> en
@@ -694,12 +706,34 @@ function Receipt({ order, copied, onCopy, onCopyMessage, onDownload, onReset }) 
         <p className="mt-1 text-sm whitespace-pre-line text-zinc-200">{order.details}</p>
       </div>
       <div className="flex flex-wrap gap-3 border-t border-line p-5">
-        <button onClick={onDownload} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-obsidian hover:bg-zinc-200"><Download className="size-4" /> Descargar recibo .txt</button>
+        <button onClick={onDownload} className="btn-horizon inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"><Download className="size-4" /> Descargar recibo .txt</button>
         <button onClick={onCopy} className="inline-flex items-center gap-2 rounded-xl border border-line-strong px-4 py-2.5 text-sm text-white hover:border-[var(--accent)]">
           {copied === 'receipt' ? <Check className="size-4 text-emerald-400" /> : <ClipboardCopy className="size-4" />} {copied === 'receipt' ? 'Copiado' : 'Copiar recibo'}
         </button>
         <button onClick={onReset} className="ml-auto inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm text-mute hover:text-white"><RotateCcw className="size-4" /> Nueva solicitud</button>
       </div>
     </Panel>
+  )
+}
+
+// Pantalla de "Cruzar el horizonte": todo se contrae hacia el centro, destello y transmisión.
+function Crossing() {
+  return (
+    <div role="status" aria-live="assertive" className="fixed inset-0 z-[100] overflow-hidden" style={{ animation: 'veil 2.3s linear both' }}>
+      <span
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{
+          boxShadow: '0 0 0 2px #FFE8C2, 0 0 40px 14px rgba(255,169,77,.75), 0 0 0 300vmax #000',
+          animation: 'collapse-in 0.95s cubic-bezier(.6,0,.9,.4) both',
+        }}
+      />
+      <span className="absolute inset-0 bg-[#FFF3DF]" style={{ animation: 'flash 1.4s ease-out both' }} />
+      <p
+        className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center font-display text-xl font-semibold text-horizon sm:text-3xl"
+        style={{ animation: 'transmit 2s ease-out both' }}
+      >
+        Transmisión recibida.
+      </p>
+    </div>
   )
 }

@@ -67,7 +67,9 @@ export function SectionHeader({ label, title, desc, children }) {
           <span className="size-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_12px_var(--accent)]" />
           {label}
         </p>
-        <h2 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-5xl">{title}</h2>
+        <h2 className="font-display text-[1.75rem] leading-[1.12] font-semibold tracking-tight text-white sm:text-[2.6rem]">
+          <span className="stretch">{title}</span>
+        </h2>
         {desc && <p className="mt-4 text-base leading-relaxed text-mute sm:text-lg">{desc}</p>}
       </div>
       {children}
@@ -78,7 +80,7 @@ export function SectionHeader({ label, title, desc, children }) {
 export function Segmented({ options, value, onChange, size = 'md', label }) {
   const pad = size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'
   return (
-    <div role="tablist" aria-label={label} className="inline-flex rounded-xl border border-line bg-obsidian/60 p-1">
+    <div role="tablist" aria-label={label} className="inline-flex rounded-xl border border-line bg-black/60 p-1">
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -88,7 +90,7 @@ export function Segmented({ options, value, onChange, size = 'md', label }) {
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={`inline-flex items-center gap-2 rounded-lg font-medium transition ${pad} ${
-              active ? 'bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]' : 'text-mute hover:text-white'
+              active ? 'bg-amber/15 text-horizon shadow-[inset_0_0_0_1px_rgba(255,180,84,0.3)]' : 'text-mute hover:text-white'
             }`}
           >
             {o.icon}

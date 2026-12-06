@@ -40,7 +40,7 @@ export function LumiereDemo() {
       <div className="grid min-h-full place-items-center bg-[#F6EFE8] p-6 text-[#3B2F2A]">
         <div className="w-full max-w-sm animate-fade-up rounded-3xl bg-white p-6 text-center shadow-xl shadow-[#3B2F2A]/10">
           <CheckCircle2 className="mx-auto size-12 text-[#B08463]" />
-          <h4 className="mt-3 font-display text-2xl font-semibold">¡Cita confirmada!</h4>
+          <h4 className="mt-3 font-['Space_Grotesk'] text-2xl font-semibold">¡Cita confirmada!</h4>
           <p className="mt-1 text-sm text-[#7A6A60]">Te enviamos un recordatorio por WhatsApp.</p>
           <div className="mt-5 space-y-2 rounded-2xl bg-[#F6EFE8] p-4 text-left text-sm">
             <p className="flex justify-between"><span>Servicio</span><b>{booked.svc.name}</b></p>
@@ -59,13 +59,13 @@ export function LumiereDemo() {
   return (
     <div className="min-h-full bg-[#F6EFE8] text-[#3B2F2A]">
       <header className="flex items-center justify-between px-5 py-4">
-        <span className="font-display text-xl font-semibold tracking-[0.25em]">LUMIÈRE</span>
+        <span className="font-['Space_Grotesk'] text-xl font-semibold tracking-[0.25em]">LUMIÈRE</span>
         <nav className="hidden gap-6 text-sm text-[#7A6A60] @2xl:flex"><span>Servicios</span><span>Estudio</span><span>Gift cards</span></nav>
         <span className="rounded-full bg-[#3B2F2A] px-4 py-1.5 text-xs font-semibold text-white">Reservar</span>
       </header>
       <div className="mx-4 rounded-3xl bg-gradient-to-br from-[#E8D5C4] via-[#F1E1D3] to-[#D9B99B] px-6 py-10 @2xl:px-10 @2xl:py-14">
         <p className="text-xs tracking-[0.3em] text-[#8C6A50]">ESTÉTICA & SPA DE LUJO</p>
-        <h4 className="mt-2 max-w-md font-display text-3xl leading-tight font-semibold @2xl:text-5xl">Tu ritual de calma, reservado en 30 segundos.</h4>
+        <h4 className="mt-2 max-w-md font-['Space_Grotesk'] text-3xl leading-tight font-semibold @2xl:text-5xl">Tu ritual de calma, reservado en 30 segundos.</h4>
         <p className="mt-3 flex items-center gap-2 text-sm text-[#7A6A60]"><Sparkles className="size-4" /> 4.9 ★ · 1,200+ clientas felices</p>
       </div>
 
@@ -175,7 +175,7 @@ export function VortexDemo() {
   return (
     <div className="relative min-h-full bg-[#0B0D12] text-white">
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#0B0D12]/90 px-5 py-3 backdrop-blur">
-        <span className="font-display text-lg font-bold tracking-wider">
+        <span className="font-['Space_Grotesk'] text-lg font-bold tracking-wider">
           VORTEX<span className="text-cyan-400">.</span>STORE
         </span>
         <span className="hidden font-mono text-xs text-emerald-400 @xl:inline">● play.vortex.mx · 1,284 online</span>
@@ -186,7 +186,7 @@ export function VortexDemo() {
       </header>
 
       <div className="p-5">
-        <h4 className="font-display text-2xl font-bold @2xl:text-4xl">Tienda automatizada 24/7</h4>
+        <h4 className="font-['Space_Grotesk'] text-2xl font-bold @2xl:text-4xl">Tienda automatizada 24/7</h4>
         <p className="mt-1 text-sm text-white/50">Compra y recibe tus items en el servidor al instante. Sin esperar a un admin.</p>
         <div className="mt-4 flex gap-2 overflow-x-auto">
           {['Todo', 'Rangos', 'Monedas', 'Merch'].map((c) => (
@@ -221,13 +221,13 @@ export function VortexDemo() {
         <div className="absolute inset-0 z-20 flex justify-end bg-black/60" onClick={() => setOpen(false)}>
           <aside onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-sm animate-fade-up flex-col border-l border-white/10 bg-[#11141B] p-5">
             <div className="flex items-center justify-between">
-              <p className="font-display text-lg font-bold">Tu carrito</p>
+              <p className="font-['Space_Grotesk'] text-lg font-bold">Tu carrito</p>
               <button onClick={() => setOpen(false)} aria-label="Cerrar carrito"><X className="size-5" /></button>
             </div>
             {phase === 'done' ? (
               <div className="flex flex-1 flex-col items-center justify-center text-center">
                 <CheckCircle2 className="size-14 text-emerald-400" />
-                <p className="mt-3 font-display text-xl font-bold">¡Entregado en el servidor!</p>
+                <p className="mt-3 font-['Space_Grotesk'] text-xl font-bold">¡Entregado en el servidor!</p>
                 <p className="mt-2 rounded-lg bg-black/40 px-3 py-2 font-mono text-xs text-emerald-300">[Vortex] /give Steve {Object.keys(cart).join(' ')} ✓</p>
                 <button onClick={() => { setCart({}); setPhase('idle'); setOpen(false) }} className="mt-5 rounded-xl bg-white px-5 py-2 text-sm font-bold text-black">Seguir comprando</button>
               </div>
@@ -309,7 +309,7 @@ export function CloudDemo() {
   return (
     <div className="flex min-h-full bg-[#F7F8FA] text-slate-900">
       <aside className="hidden w-16 shrink-0 flex-col items-center gap-3 bg-slate-950 py-4 @3xl:flex">
-        <span className="mb-2 grid size-9 place-items-center rounded-xl bg-violet-500 font-display font-bold text-white">K</span>
+        <span className="mb-2 grid size-9 place-items-center rounded-xl bg-violet-500 font-['Space_Grotesk'] font-bold text-white">K</span>
         {nav.map((Icon, i) => (
           <span key={i} className={`grid size-9 place-items-center rounded-xl ${i === 1 ? 'bg-white/15 text-white' : 'text-slate-500'}`}><Icon className="size-4" /></span>
         ))}
@@ -318,7 +318,7 @@ export function CloudDemo() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs text-slate-500">Kodexar Cloud · Workspace</p>
-            <h4 className="font-display text-xl font-bold @2xl:text-2xl">Panel de ingresos</h4>
+            <h4 className="font-['Space_Grotesk'] text-xl font-bold @2xl:text-2xl">Panel de ingresos</h4>
           </div>
           <div className="flex rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-200">
             {Object.keys(SERIES).map((r) => (
