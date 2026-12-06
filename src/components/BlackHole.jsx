@@ -228,6 +228,14 @@ export function fallProgress() {
   return Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 1.2)))
 }
 
+// Intervalo entre frames (ms) → el de la frecuencia estándar más cercana. Meta: hasta 120 fps.
+const RATES = [60, 75, 90, 100, 120, 144, 165, 240]
+function snapRefresh(ms) {
+  let best = 60
+  for (const hz of RATES) if (Math.abs(1000 / hz - ms) < Math.abs(1000 / best - ms)) best = hz
+  return 1000 / Math.min(best, 120)
+}
+
 const clamp01 = (x) => Math.min(1, Math.max(0, x))
 const smooth = (a, b, x) => {
   const t = clamp01((x - a) / (b - a))
@@ -303,7 +311,8 @@ export default function BlackHole({ pulseRef, className = '' }) {
     const coarse = window.matchMedia('(pointer: coarse)').matches
     // Resolución de render (px por px CSS). Empieza en la máxima y se ajusta sola.
     const maxQuality = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 1.25)
-    const minQuality = Math.min(maxQuality, 0.6)
+    // nunca baja tanto como para que se note pixelado: como mucho un 20% menos
+    const minQuality = maxQuality * 0.8
     let quality = maxQuality
     let cssW = 0
     let cssH = 0
@@ -350,8 +359,8 @@ export default function BlackHole({ pulseRef, className = '' }) {
     // del render; si sobra tiempo, se vuelve a subir (sin pasar de un techo que
     // ya demostró ir lento, para no oscilar).
     let refresh = 1000 / 60
-    let calib = 12 // primeros frames: solo se mide el refresco de la pantalla
-    let fastest = Infinity
+    let calib = 20 // primeros frames: solo se mide el refresco de la pantalla
+    const calibMs = []
     let lowN = 0
     let lowSum = 0
     const recent = []
@@ -370,18 +379,25 @@ export default function BlackHole({ pulseRef, className = '' }) {
     }
     const pace = (now, ms) => {
       if (calib > 0) {
-        if (ms > 3) fastest = Math.min(fastest, ms)
-        if (--calib === 0 && fastest < Infinity) refresh = Math.max(fastest, 1000 / 121)
+        if (ms > 3) calibMs.push(ms)
+        if (--calib === 0 && calibMs.length >= 5) {
+          // la mediana (no el mínimo: al cargar a veces llegan dos frames casi juntos)
+          // ajustada a la frecuencia estándar más cercana: 60, 75, 90, 120, 144 Hz…
+          calibMs.sort((a, b) => a - b)
+          refresh = snapRefresh(calibMs[calibMs.length >> 1])
+        }
         return
       }
-      // si aparecen varios frames claramente más rápidos, la pantalla refresca más rápido
-      if (ms > 3 && ms < refresh * 0.9) {
+      // si de forma sostenida llegan frames claramente más rápidos, la pantalla refresca más rápido
+      if (ms > 3 && ms < refresh * 0.8) {
         lowN++
         lowSum += ms
-        if (lowN >= 8) {
-          refresh = Math.max(lowSum / lowN, 1000 / 121) // 60, 90, 120, 144 Hz… meta: hasta 120 fps
+        if (lowN >= 30) {
+          refresh = snapRefresh(lowSum / lowN)
           lowN = lowSum = 0
         }
+      } else if (lowN > 0) {
+        lowN = Math.max(0, lowN - 1)
       }
       recent.push(ms)
       if (recent.length > 20) recent.shift()
@@ -394,14 +410,14 @@ export default function BlackHole({ pulseRef, className = '' }) {
         slowMs = 0
         fastMs = avg < refresh * 1.08 ? fastMs + ms : 0
       }
-      if (slowMs > 450 && quality > minQuality) {
+      if (slowMs > 1000 && quality > minQuality) {
         // si acabamos de subir y volvió a ir lento, ese nivel queda como techo
         if (now - lastUp < 3000) ceiling = qBeforeUp
-        setQuality(Math.max(minQuality, quality * 0.85))
+        setQuality(Math.max(minQuality, quality * 0.9))
       } else if (fastMs > 2500 && quality < ceiling) {
         qBeforeUp = quality
         lastUp = now
-        setQuality(Math.min(ceiling, quality / 0.85))
+        setQuality(Math.min(ceiling, quality / 0.9))
       }
     }
 
