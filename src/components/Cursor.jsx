@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 // Cursor gravitacional: un anillo de luz que sigue al mouse con inercia,
 // se estira con la velocidad y es atraído hacia botones y enlaces.
 // Solo en computadoras con mouse; el cursor normal se conserva.
-const INTERACTIVE = 'a, button, [role="tab"], [role="radio"], label, summary, select'
-const TEXT = 'input, textarea, [contenteditable="true"]'
+const INTERACTIVE = 'a, button, [role="tab"], [role="radio"], label, summary, select, input[type="range"]'
+// Campos donde se escribe: ahí se esconde el anillo y queda la barra de texto normal.
+const TEXT =
+  'input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea, [contenteditable="true"]'
 
 export default function Cursor() {
   const ring = useRef(null)
@@ -18,6 +20,8 @@ export default function Cursor() {
 
   useEffect(() => {
     if (!enabled) return
+    // con el cursor propio activo se oculta la flecha del sistema (ver index.css)
+    document.documentElement.classList.add('custom-cursor')
     const m = { x: -100, y: -100, seen: false }
     const pos = { x: -100, y: -100, size: 34, vx: 0, vy: 0, op: 0 }
     let target = null
@@ -130,6 +134,7 @@ export default function Cursor() {
     window.addEventListener('pointerdown', onDown)
     window.addEventListener('pointerup', onUp)
     return () => {
+      document.documentElement.classList.remove('custom-cursor')
       cancelAnimationFrame(raf)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('scroll', onScroll)

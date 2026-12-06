@@ -60,6 +60,27 @@
   }
   body {
     @apply bg-obsidian font-sans text-zinc-200 antialiased;
+    /* el texto de la página no se puede seleccionar (sí en los campos del formulario) */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea,
+  [contenteditable='true'] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  /* Cursor gravitacional activo: se oculta la flecha del sistema para que no se
+     encime. En los campos de texto se conserva la barra para escribir. */
+  html.custom-cursor,
+  html.custom-cursor * {
+    cursor: none !important;
+  }
+  html.custom-cursor input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']),
+  html.custom-cursor textarea,
+  html.custom-cursor [contenteditable='true'] {
+    cursor: text !important;
   }
   ::selection {
     background: color-mix(in srgb, var(--accent, #ffa94d) 40%, transparent);
