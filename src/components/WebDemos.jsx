@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import useInView from '../hooks/useInView.js'
 import {
   Activity, BarChart3, Bell, Calendar, Check, CheckCircle2, Clock, Crown, Gem, Home, KeyRound, Loader2, Minus,
   Package, Plus, Settings, Shirt, ShoppingCart, Sparkles, Users, X, Zap,
@@ -288,26 +289,29 @@ export function CloudDemo() {
   const [range, setRange] = useState('7D')
   const [rps, setRps] = useState(1240)
   const [feed, setFeed] = useState(EVENTS.slice(0, 3).map((e, i) => ({ id: i, e })))
+  const root = useRef(null)
+  const live = useInView(root)
+  const n = useRef(3)
 
   useEffect(() => {
-    let n = 3
+    if (!live) return
     const id = setInterval(() => {
       setRps((r) => Math.max(900, Math.min(1800, r + Math.round((Math.random() - 0.45) * 120))))
       if (Math.random() > 0.55) {
-        const e = EVENTS[n % EVENTS.length]
-        const item = { id: n++, e }
+        const e = EVENTS[n.current % EVENTS.length]
+        const item = { id: n.current++, e }
         setFeed((f) => [item, ...f].slice(0, 4))
       }
     }, 1200)
     return () => clearInterval(id)
-  }, [])
+  }, [live])
 
   const data = SERIES[range]
   const max = Math.max(...data)
   const nav = [Home, BarChart3, Users, Bell, Settings]
 
   return (
-    <div className="flex min-h-full bg-[#F7F8FA] text-slate-900">
+    <div ref={root} className="flex min-h-full bg-[#F7F8FA] text-slate-900">
       <aside className="hidden w-16 shrink-0 flex-col items-center gap-3 bg-slate-950 py-4 @3xl:flex">
         <span className="mb-2 grid size-9 place-items-center rounded-xl bg-violet-500 font-['Space_Grotesk'] font-bold text-white">K</span>
         {nav.map((Icon, i) => (

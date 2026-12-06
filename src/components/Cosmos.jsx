@@ -5,11 +5,13 @@ import { startDepth } from '../depth.js'
 // horizonte que crece con la profundidad y una viñeta que se cierra al descender.
 export default function Cosmos() {
   const ref = useRef(null)
+  const img = useRef(null)
 
   useEffect(() => {
     startDepth()
     const canvas = ref.current
     const ctx = canvas.getContext('2d')
+    let url = ''
     let seed = 7
     const rand = () => {
       seed = (seed * 16807) % 2147483647
@@ -23,7 +25,10 @@ export default function Cosmos() {
       canvas.width = Math.round(w * dpr)
       canvas.height = Math.round(h * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.clearRect(0, 0, w, h)
+      // mismo color que el fondo de .cosmos: la imagen queda opaca y sin pérdidas
+      // (el resultado al mezclar con la opacidad de --depth es idéntico)
+      ctx.fillStyle = '#030304'
+      ctx.fillRect(0, 0, w, h)
       seed = 7
       const count = Math.round((w * h) / 2600)
       for (let i = 0; i < count; i++) {
@@ -44,6 +49,20 @@ export default function Cosmos() {
           ctx.fill()
         }
       }
+      // Las estrellas no cambian: se pasan a una imagen fija. Un canvas visible
+      // se vuelve a entregar al compositor en cada frame; una imagen, no.
+      canvas.toBlob?.((blob) => {
+        if (!blob || !img.current) return
+        const next = URL.createObjectURL(blob)
+        img.current.onload = () => {
+          if (url) URL.revokeObjectURL(url)
+          url = next
+          img.current.style.visibility = 'visible'
+          canvas.style.visibility = 'hidden'
+          canvas.width = canvas.height = 1 // libera la memoria del canvas
+        }
+        img.current.src = next
+      })
     }
 
     draw()
@@ -56,12 +75,14 @@ export default function Cosmos() {
     return () => {
       clearTimeout(t)
       window.removeEventListener('resize', onResize)
+      if (url) URL.revokeObjectURL(url)
     }
   }, [])
 
   return (
-    <div className="cosmos" aria-hidden="true">
-      <canvas ref={ref} style={{ opacity: 'calc(0.9 - var(--depth, 0) * 0.45)' }} />
+    <div className="cosmos" data-depth="" aria-hidden="true">
+      <canvas ref={ref} className="cosmos-stars" />
+      <img ref={img} alt="" className="cosmos-stars" style={{ visibility: 'hidden' }} decoding="async" />
       <div className="cosmos-horizon" />
       <div className="cosmos-vignette" />
     </div>

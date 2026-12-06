@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import useInView from '../hooks/useInView.js'
 import { Loader2, Play, Terminal } from 'lucide-react'
 import { DIVISIONS, LANGUAGES } from '../config.js'
 import { Panel, Reveal, Section, SectionHeader } from './ui.jsx'
@@ -14,8 +15,10 @@ const FLAT = 0.36
 
 function Accretion({ active, onPick }) {
   const lang = LANGUAGES.find((l) => l.id === active)
+  const ref = useRef(null)
+  const inView = useInView(ref)
   return (
-    <div className="relative h-[150px] overflow-hidden border-b border-line bg-[radial-gradient(ellipse_at_center,rgba(255,180,84,0.12),transparent_65%)]" aria-label="Disco de acreción de lenguajes">
+    <div ref={ref} data-offscreen={inView ? undefined : ''} className="relative h-[150px] overflow-hidden border-b border-line bg-[radial-gradient(ellipse_at_center,rgba(255,180,84,0.12),transparent_65%)]" aria-label="Disco de acreción de lenguajes">
       <div className="absolute top-1/2 left-1/2" style={{ transform: `scaleY(${FLAT})` }}>
         {RINGS.map((ring) => (
           <div key={ring.r} className="absolute top-0 left-0">

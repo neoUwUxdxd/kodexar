@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import useInView from '../hooks/useInView.js'
 import { Cpu, Gauge, MemoryStick, MoveHorizontal } from 'lucide-react'
 import { DIVISIONS } from '../config.js'
 import { Panel, Reveal, Section, SectionHeader, Segmented } from './ui.jsx'
@@ -134,14 +135,18 @@ export default function ModsLab() {
   const modded = mode === 'modded'
   const fpsTarget = modded ? eco.base.fps + 144 : eco.base.fps
 
+  const lab = useRef(null)
+  const live = useInView(lab)
+
   useEffect(() => {
+    if (!live) return
     const id = setInterval(() => {
       const jitter = modded ? 3 : 9
       const v = fpsTarget + Math.round((Math.random() - 0.5) * jitter * 2)
       setHist((h) => [...h.slice(1), v])
     }, 220)
     return () => clearInterval(id)
-  }, [fpsTarget, modded])
+  }, [fpsTarget, modded, live])
 
   const fps = hist[hist.length - 1] || fpsTarget
   const maxY = 260
@@ -177,7 +182,7 @@ export default function ModsLab() {
       </Reveal>
 
       <Reveal delay={160} className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <Panel glow={false} className="overflow-hidden">
+        <Panel ref={lab} glow={false} className="overflow-hidden">
           <div className="relative aspect-[16/9] select-none">
             <Scene modded={false} opts={opts} eco={{ ...eco, games: [eco.games[game]] }} />
             <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${split}%)` }}>

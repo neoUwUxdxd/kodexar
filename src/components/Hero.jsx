@@ -3,6 +3,8 @@ import { ArrowDown, ArrowRight, Bot, Code2, Gamepad2, Globe, Play } from 'lucide
 import { BRAND, DIVISIONS, LANGUAGES, PRICING, STATS } from '../config.js'
 import { Panel, Reveal, Section } from './ui.jsx'
 import BlackHole, { fallProgress, holeGeometry } from './BlackHole.jsx'
+import { onScrollFrame } from '../scroll.js'
+import useInView from '../hooks/useInView.js'
 
 const TABS = [
   { n: '01', div: DIVISIONS.web, icon: Globe, title: 'Desarrollo Web', desc: 'Sitios de alta conversión, e-commerce y SaaS.' },
@@ -11,12 +13,14 @@ const TABS = [
   { n: '04', div: DIVISIONS.core, icon: Code2, title: 'Ingeniería Políglota', desc: 'Todos los lenguajes, cero límites.' },
 ]
 
-function useTick(ms) {
+// Contador que avanza cada `ms`, solo mientras el panel está en pantalla.
+function useTick(ms, active = true) {
   const [t, setT] = useState(0)
   useEffect(() => {
+    if (!active) return
     const id = setInterval(() => setT((x) => x + 1), ms)
     return () => clearInterval(id)
-  }, [ms])
+  }, [ms, active])
   return t
 }
 
@@ -41,9 +45,9 @@ function Ring({ value, label }) {
   )
 }
 
-function WebLive() {
+function WebLive({ active }) {
   const [score, setScore] = useState(0)
-  const t = useTick(1800)
+  const t = useTick(1800, active)
   useEffect(() => {
     const id = setTimeout(() => setScore(100), 80)
     return () => clearTimeout(id)
@@ -80,8 +84,8 @@ const BOT_LOG = [
   ['puente', 'FiveM → Discord: 64/64 jugadores'],
 ]
 
-function BotLive() {
-  const t = useTick(900)
+function BotLive({ active }) {
+  const t = useTick(900, active)
   const start = Math.max(0, t - 5)
   const lines = Array.from({ length: Math.min(t + 1, 6) }, (_, i) => [start + i, ...BOT_LOG[(start + i) % BOT_LOG.length]])
   return (
@@ -100,8 +104,8 @@ function BotLive() {
   )
 }
 
-function ModLive() {
-  const t = useTick(400)
+function ModLive({ active }) {
+  const t = useTick(400, active)
   const fps = 238 + ((t * 37) % 19)
   const bars = Array.from({ length: 28 }, (_, i) => 30 + (((i + t) * 53) % 40))
   return (
@@ -128,8 +132,8 @@ function ModLive() {
   )
 }
 
-function CoreLive() {
-  const t = useTick(2200)
+function CoreLive({ active }) {
+  const t = useTick(2200, active)
   const lang = LANGUAGES[t % LANGUAGES.length]
   return (
     <div className="flex h-full flex-col rounded-xl border border-line bg-black/60">
@@ -167,25 +171,25 @@ export default function Hero() {
   const [bursts, setBursts] = useState([])
   const [secret, setSecret] = useState(false)
 
-  // El título es absorbido por el agujero mientras caes.
+  // El título es absorbido por el agujero mientras caes. Se escriben directo
+  // transform/opacity/filter (propiedades que no se heredan): así no se
+  // recalcula el estilo de todo el contenido en cada frame.
   useEffect(() => {
-    let raf = 0
-    const update = () => {
-      raf = 0
-      const f = fallProgress()
-      fallRef.current?.style.setProperty('--fall', f.toFixed(4))
-    }
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update)
-    }
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-    }
+    let lastF = -1
+    return onScrollFrame({
+      read: () => {
+        const f = Math.round(fallProgress() * 10000) / 10000
+        return f !== lastF ? f : undefined
+      },
+      write: (f) => {
+        lastF = f
+        const el = fallRef.current
+        if (!el) return
+        el.style.transform = f ? `translateY(${(f * -32).toFixed(3)}vh) scale(${(1 - f * 0.55).toFixed(4)})` : ''
+        el.style.opacity = f ? (1 - f * 1.8).toFixed(4) : ''
+        el.style.filter = f ? `blur(${(f * 12).toFixed(3)}px)` : ''
+      },
+    })
   }, [])
 
   // Secreto: haz clic en el agujero negro varias veces.
@@ -268,6 +272,8 @@ export function Presentation() {
   const [active, setActive] = useState(0)
   const tab = TABS[active]
   const Live = LIVE[tab.div.id]
+  const panel = useRef(null)
+  const live = useInView(panel)
 
   return (
     <Section id="origen" accent={tab.div.accent}>
@@ -295,7 +301,7 @@ export function Presentation() {
       </Reveal>
 
       <Reveal delay={200}>
-        <Panel className="mt-16 grid overflow-hidden lg:grid-cols-[320px_1fr]">
+        <Panel ref={panel} className="mt-16 grid overflow-hidden lg:grid-cols-[320px_1fr]">
           <div role="tablist" aria-label="Órbitas" className="grid grid-cols-2 border-b border-line lg:grid-cols-1 lg:border-r lg:border-b-0">
             {TABS.map((t, i) => {
               const Icon = t.icon
@@ -323,7 +329,7 @@ export function Presentation() {
             })}
           </div>
           <div className="min-h-[300px] p-4 sm:p-6">
-            <Live key={tab.div.id} />
+            <Live key={tab.div.id} active={live} />
           </div>
         </Panel>
       </Reveal>

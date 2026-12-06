@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { BRAND } from '../config.js'
 import useScrollProgress from '../hooks/useScrollProgress.js'
 import { Reveal, Section, SectionHeader } from './ui.jsx'
@@ -26,8 +26,18 @@ const NODES = [0.1, 0.37, 0.63, 0.9]
 
 export default function Process() {
   const ref = useRef(null)
-  const p = useScrollProgress(ref, { start: 0.8, length: 0.6 })
-  const drawn = Math.min(1, p * 1.25)
+  const path = useRef(null)
+  const bar = useRef(null)
+  const [reached, setReached] = useState(0) // cuántas fases ya tocó la órbita
+  // La órbita y la línea se dibujan directo en el DOM; React solo cambia
+  // cuando se enciende una fase.
+  useScrollProgress(ref, { start: 0.8, length: 0.6 }, (p) => {
+    const drawn = Math.min(1, p * 1.25)
+    path.current?.setAttribute('stroke-dashoffset', String(1 - drawn))
+    if (bar.current) bar.current.style.transform = `scaleY(${drawn})`
+    const n = NODES.filter((t) => drawn >= t).length
+    setReached((old) => (old === n ? old : n))
+  })
 
   return (
     <Section id="proceso" accent="#FFB454">
@@ -39,7 +49,7 @@ export default function Process() {
 
       <div ref={ref} className="relative">
         {/* Escritorio: órbita curva */}
-        <div className="relative hidden lg:block" style={{ height: 170 }} aria-hidden="true">
+        <div className="relative hidden lg:block" style={{ height: 170, willChange: 'transform' }} aria-hidden="true">
           <svg viewBox="-20 -60 1040 220" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
             <path d="M0 130 C260 -40 740 -40 1000 130" fill="none" stroke="rgba(255,236,210,.08)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
             <path
@@ -50,7 +60,8 @@ export default function Process() {
               vectorEffect="non-scaling-stroke"
               pathLength="1"
               strokeDasharray="1"
-              strokeDashoffset={1 - drawn}
+              strokeDashoffset="1"
+              ref={path}
               style={{ filter: 'drop-shadow(0 0 6px rgba(255,169,77,.8))' }}
             />
             <defs>
@@ -63,7 +74,7 @@ export default function Process() {
           </svg>
           {NODES.map((t, i) => {
             const [x, y] = bezier(t)
-            const on = drawn >= t
+            const on = i < reached
             return (
               <span
                 key={i}
@@ -80,12 +91,13 @@ export default function Process() {
           {/* Celular: línea vertical que se llena */}
           <span aria-hidden="true" className="absolute top-2 bottom-2 left-[7px] w-px bg-line lg:hidden" />
           <span
+            ref={bar}
             aria-hidden="true"
-            className="absolute top-2 left-[7px] w-px bg-gradient-to-b from-ember via-amber to-horizon shadow-[0_0_8px_#FFA94D] lg:hidden"
-            style={{ height: `calc((100% - 1rem) * ${drawn})` }}
+            className="absolute top-2 bottom-2 left-[7px] w-px origin-top bg-gradient-to-b from-ember via-amber to-horizon shadow-[0_0_8px_#FFA94D] lg:hidden"
+            style={{ transform: 'scaleY(0)' }}
           />
           {STEPS.map((s, i) => {
-            const on = drawn >= NODES[i]
+            const on = i < reached
             return (
               <Reveal as="li" key={s.n} delay={i * 120} className="relative pl-9 lg:pl-0">
                 <span

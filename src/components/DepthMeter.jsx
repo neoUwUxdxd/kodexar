@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
-import { getDepth, useDepth } from '../depth.js'
+import { getDepth, subscribeDepth } from '../depth.js'
 
 const START_KM = 12400
 
@@ -13,7 +13,7 @@ function fmtClock(ms) {
 }
 
 // Zumbido cósmico grave (apagado por defecto). Sube un poco con la profundidad.
-function useDrone(on, depth) {
+function useDrone(on) {
   const audio = useRef(null)
 
   useEffect(() => {
@@ -61,35 +61,73 @@ function useDrone(on, depth) {
   }, [on])
 
   useEffect(() => {
-    const a = audio.current
-    if (!a || !on) return
-    a.master.gain.setTargetAtTime(0.05 + depth * 0.09, a.ctx.currentTime, 0.4)
-  }, [on, depth])
+    if (!on) return
+    let lastGain = -1
+    return subscribeDepth((depth) => {
+      const a = audio.current
+      const g = Math.round((0.05 + depth * 0.09) * 1000) / 1000
+      if (!a || g === lastGain) return
+      lastGain = g
+      a.master.gain.setTargetAtTime(g, a.ctx.currentTime, 0.4)
+    })
+  }, [on])
 
   useEffect(() => () => audio.current?.ctx.close(), [])
 }
 
 export default function DepthMeter() {
-  const depth = useDepth()
-  const [clock, setClock] = useState(() => Date.now())
   const [sound, setSound] = useState(false)
   const proper = useRef(Date.now())
-  useDrone(sound, depth)
+  const dotRef = useRef(null)
+  const kmRef = useRef(null)
+  const clockRef = useRef(null)
+  const factorRef = useRef(null)
+  useDrone(sound)
 
+  // Solo se ve en pantallas de 1440px o más: en las demás no hace ningún trabajo.
+  // Todo se escribe directo en el DOM (sin re-renders de React en cada scroll).
   useEffect(() => {
-    let last = performance.now()
-    const id = setInterval(() => {
-      const now = performance.now()
-      proper.current += (now - last) * timeFactor(getDepth())
-      last = now
-      setClock(proper.current)
-    }, 200)
-    return () => clearInterval(id)
+    const mq = window.matchMedia('(min-width: 1440px)')
+    let stop = () => {}
+    const run = () => {
+      stop()
+      if (!mq.matches) return
+      let last = performance.now()
+      const shown = { km: '', clock: '', factor: '', hz: null }
+      const paintDepth = (depth) => {
+        if (dotRef.current) dotRef.current.style.transform = `translate(-50%, calc(-50% + ${(depth * 40).toFixed(3)}vh))`
+        const atHorizon = depth > 0.995
+        const km = atHorizon ? 'HORIZONTE' : `${Math.round(START_KM * Math.pow(1 - depth, 1.6)).toLocaleString('es-MX')} km`
+        if (km !== shown.km && kmRef.current) kmRef.current.textContent = shown.km = km
+        if (atHorizon !== shown.hz && kmRef.current) {
+          shown.hz = atHorizon
+          kmRef.current.classList.toggle('text-amber', atHorizon)
+          kmRef.current.classList.toggle('text-horizon', !atHorizon)
+        }
+        const f = `×${timeFactor(depth).toFixed(2)}`
+        if (f !== shown.factor && factorRef.current) factorRef.current.textContent = shown.factor = f
+      }
+      const unsub = subscribeDepth(paintDepth)
+      const id = setInterval(() => {
+        const now = performance.now()
+        proper.current += (now - last) * timeFactor(getDepth())
+        last = now
+        const c = fmtClock(proper.current)
+        if (c !== shown.clock && clockRef.current) clockRef.current.textContent = shown.clock = c
+      }, 200)
+      stop = () => {
+        unsub()
+        clearInterval(id)
+        stop = () => {}
+      }
+    }
+    run()
+    mq.addEventListener('change', run)
+    return () => {
+      mq.removeEventListener('change', run)
+      stop()
+    }
   }, [])
-
-  const km = Math.round(START_KM * Math.pow(1 - depth, 1.6))
-  const atHorizon = depth > 0.995
-  const factor = timeFactor(depth)
 
   return (
     <>
@@ -97,8 +135,9 @@ export default function DepthMeter() {
       <div aria-hidden="true" className="depth-ui pointer-events-none fixed top-[42%] left-[78px] z-40 hidden h-[40vh] w-px -translate-y-1/2 min-[1440px]:block">
         <span className="absolute inset-0 bg-gradient-to-b from-white/10 via-amber/30 to-ember/60" />
         <span
-          className="absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-horizon shadow-[0_0_14px_#FFB454]"
-          style={{ top: `${depth * 100}%` }}
+          ref={dotRef}
+          className="absolute top-0 left-1/2 size-2.5 rounded-full bg-horizon shadow-[0_0_14px_#FFB454]"
+          style={{ transform: 'translate(-50%, -50%)' }}
         />
         <span className="absolute -top-6 left-1/2 -translate-x-1/2 font-mono text-[9px] tracking-widest text-mute">0</span>
         <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 font-mono text-[9px] tracking-widest text-ember">⊙</span>
@@ -107,16 +146,18 @@ export default function DepthMeter() {
       {/* Instrumento: distancia al horizonte, tiempo local y sonido */}
       <div className="depth-ui fixed bottom-4 left-2 z-40 hidden w-[124px] rounded-xl border border-line bg-black/70 p-2 font-mono text-[9px] text-mute backdrop-blur-md min-[1440px]:block">
         <p>DIST. AL HORIZONTE</p>
-        <p className={`mt-0.5 text-sm font-bold tabular-nums ${atHorizon ? 'text-amber' : 'text-horizon'}`} aria-live="off">
-          {atHorizon ? 'HORIZONTE' : `${km.toLocaleString('es-MX')} km`}
+        <p ref={kmRef} className="mt-0.5 text-sm font-bold text-horizon tabular-nums" aria-live="off">
+          {`${START_KM.toLocaleString('es-MX')} km`}
         </p>
         <div className="mt-2 flex items-end justify-between border-t border-line pt-2">
           <div>
             <p className="tracking-wider">TIEMPO LOCAL</p>
-            <p className="mt-0.5 text-xs text-white tabular-nums">{fmtClock(clock)}</p>
+            <p ref={clockRef} className="mt-0.5 text-xs text-white tabular-nums">
+              {fmtClock(proper.current)}
+            </p>
           </div>
-          <p className="text-right tabular-nums" title="Dilatación del tiempo">
-            ×{factor.toFixed(2)}
+          <p ref={factorRef} className="text-right tabular-nums" title="Dilatación del tiempo">
+            ×1.00
           </p>
         </div>
         <button

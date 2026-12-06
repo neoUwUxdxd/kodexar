@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import useScrollProgress from '../hooks/useScrollProgress.js'
 
 // Manifiesto: justo después de caer al agujero, en la oscuridad total.
@@ -14,8 +14,20 @@ const WORDS = LINES.flatMap((l, li) => l.text.split(' ').map((w) => ({ w, li, gl
 
 export default function Manifesto() {
   const ref = useRef(null)
-  const p = useScrollProgress(ref, { start: 0.6, length: 1 })
-  const lit = p * (WORDS.length + 1.5)
+  const line = useRef(null)
+  const sig = useRef('')
+  const [lit, setLit] = useState(0)
+  // React solo se re-renderiza cuando una palabra cambia de estado;
+  // la línea del horizonte se actualiza directo en el DOM.
+  useScrollProgress(ref, { start: 0.6, length: 1 }, (p) => {
+    if (line.current) line.current.style.opacity = p
+    const l = p * (WORDS.length + 1.5)
+    const s = WORDS.map((_, idx) => (l > idx + 1 ? (l < idx + 2.2 ? 2 : 1) : 0)).join('')
+    if (s !== sig.current) {
+      sig.current = s
+      setLit(l)
+    }
+  })
 
   let wi = 0
   return (
@@ -55,9 +67,10 @@ export default function Manifesto() {
         </div>
         {/* el horizonte que dejaste atrás */}
         <div
+          ref={line}
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-px"
-          style={{ opacity: p, background: 'linear-gradient(90deg, transparent, rgba(255,180,84,.6), rgba(255,232,194,.9), rgba(255,180,84,.6), transparent)' }}
+          style={{ opacity: 0, background: 'linear-gradient(90deg, transparent, rgba(255,180,84,.6), rgba(255,232,194,.9), rgba(255,180,84,.6), transparent)' }}
         />
       </div>
     </section>

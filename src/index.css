@@ -74,10 +74,12 @@
 /* Panel con borde de luz que sigue al cursor */
 .panel {
   position: relative;
-  background: color-mix(in srgb, var(--color-carbon) 88%, transparent);
+  /* Sin backdrop-filter: detrás solo está el fondo fijo (estrellas y degradados) y
+     desenfocarlo en cada frame del scroll era carísimo. Un poco más de opacidad
+     da el mismo resultado visual. */
+  background: color-mix(in srgb, var(--color-carbon) 92%, transparent);
   border: 1px solid var(--color-line);
   border-radius: 1rem;
-  backdrop-filter: blur(6px);
 }
 .glow {
   --mx: 50%;
@@ -134,11 +136,16 @@
   pointer-events: none;
   background: #030304;
 }
-.cosmos canvas {
+.cosmos canvas,
+.cosmos img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+.cosmos-stars {
+  opacity: calc(0.9 - var(--depth, 0) * 0.45);
+  will-change: opacity;
 }
 /* Resplandor del horizonte: crece mientras más desciendes */
 .cosmos-horizon {
@@ -157,6 +164,7 @@
     transparent 100%
   );
   opacity: calc(0.25 + var(--depth, 0) * 0.75);
+  will-change: transform, opacity;
 }
 /* Viñeta: la oscuridad se cierra con la profundidad */
 .cosmos-vignette {
@@ -167,6 +175,8 @@
     transparent calc(70% - var(--depth, 0) * 30%),
     rgba(0, 0, 0, calc(0.4 + var(--depth, 0) * 0.5)) 100%
   );
+  /* capa propia: al cambiar solo se redibuja este degradado, no la página */
+  will-change: transform;
 }
 
 /* Animación de entrada: llega estirada, borrosa y corrida al rojo (ver <Reveal>) */
@@ -347,12 +357,10 @@ html[data-intro] .cosmos {
 }
 
 /* ── Caída al agujero (Hero) ── */
+/* transform/opacity/filter los escribe Hero.jsx en cada frame (ver fallStyle).
+   Capa propia: el desenfoque y el movimiento los hace la GPU sin repintar el texto. */
 .hero-fall {
-  --fall: 0;
-  transform: translateY(calc(var(--fall) * -32vh)) scale(calc(1 - var(--fall) * 0.55));
-  opacity: calc(1 - var(--fall) * 1.8);
-  filter: blur(calc(var(--fall) * 12px));
-  will-change: transform, opacity;
+  will-change: transform, opacity, filter;
 }
 
 /* ── Franja de lenguajes (Marquee) ── */
@@ -372,6 +380,12 @@ html[data-intro] .cosmos {
 .marquee {
   animation: marquee 70s linear infinite;
   will-change: transform;
+}
+
+/* Animaciones infinitas fuera de pantalla: en pausa (ver useInView) */
+[data-offscreen],
+[data-offscreen] * {
+  animation-play-state: paused !important;
 }
 
 /* ── Firma gigante (Signature): la luz del disco recorre las letras ── */
@@ -405,7 +419,9 @@ html[data-intro] .cosmos {
   border: 1.5px solid rgba(255, 232, 194, 0.75);
   box-shadow: 0 0 18px -2px rgba(255, 169, 77, 0.55), inset 0 0 10px -2px rgba(255, 169, 77, 0.35);
   transition: border-color 0.3s, background-color 0.3s;
-  will-change: transform, width, height;
+  will-change: transform;
+  /* su tamaño no afecta al resto de la página: el relayout queda aislado aquí */
+  contain: size layout style;
 }
 .cursor-ring[data-hot='1'] {
   border-color: #ffb454;
@@ -414,6 +430,7 @@ html[data-intro] .cosmos {
 .cursor-dot {
   width: 5px;
   height: 5px;
+  will-change: transform;
   background: #ffe8c2;
   box-shadow: 0 0 8px #ffa94d;
 }

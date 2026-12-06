@@ -48,19 +48,21 @@ float hash(vec2 p) {
   p += dot(p, p + 45.32);
   return fract(p.x * p.y);
 }
-float hash3(vec3 p) {
-  p = fract(p * 0.3183099 + 0.1);
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
+// Ruido de valor 3D. Mismo hash de siempre (fract(x·y·z·(x+y+z)) por esquina),
+// pero las 8 esquinas se calculan juntas: cada eje se prepara una sola vez
+// y los productos se comparten (mismo resultado, ~40% menos operaciones).
 float noise3(vec3 x) {
   vec3 i = floor(x), f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(hash3(i), hash3(i + vec3(1.0, 0.0, 0.0)), f.x),
-        mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-    mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x),
-        mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+  vec3 a = fract(i * 0.3183099 + 0.1) * 17.0;                 // esquina 0 por eje
+  vec3 b = fract((i + 1.0) * 0.3183099 + 0.1) * 17.0;         // esquina 1 por eje
+  vec4 xy = vec4(a.x, b.x, a.x, b.x) * vec4(a.y, a.y, b.y, b.y);
+  vec4 sxy = vec4(a.x, b.x, a.x, b.x) + vec4(a.y, a.y, b.y, b.y);
+  vec4 h0 = fract(xy * a.z * (sxy + a.z));                     // z = 0: (000)(100)(010)(110)
+  vec4 h1 = fract(xy * b.z * (sxy + b.z));                     // z = 1
+  vec4 hz = mix(h0, h1, f.z);
+  vec2 hy = mix(hz.xy, hz.zw, f.y);
+  return mix(hy.x, hy.y, f.x);
 }
 float fbm3(vec3 p) {
   float v = 0.0, a = 0.5;
@@ -135,19 +137,22 @@ void main() {
     vec2 id = floor(sp);
     vec2 f = fract(sp) - 0.5;
     float h = hash(id + float(l) * 17.0);
+    if (h < 0.72) continue;                              // celda sin estrella
     vec2 off = (vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5) * 0.7;
     float dd = length(f - off) * cs;
     float size = mix(0.45, l == 2 ? 2.2 : 1.2, hash(id + 1.3));
+    float e = dd * dd / (size * size);
+    if (e > 24.0) continue;                              // lejos de la estrella: aporta < 1e-10
     float tw = 0.55 + 0.45 * sin(uClock * (0.8 + h * 2.5) + h * 40.0);
     float hue = hash(id + 9.1);
     vec3 sc = hue > 0.85 ? vec3(1.0, 0.72, 0.45) : (hue < 0.15 ? vec3(0.7, 0.8, 1.0) : vec3(1.0, 0.96, 0.9));
-    st += sc * step(0.72, h) * tw * exp(-dd * dd / (size * size));
+    st += sc * tw * exp(-e);
   }
   vec3 bg = (st + grid * vec3(1.0, 0.8, 0.58)) * uStars * smoothstep(1.0, 1.03, r);
 
   // ── Arco lensado: la parte trasera del disco doblada sobre la sombra
   vec3 halo = vec3(0.0);
-  if (r > 1.0) {
+  if (r > 1.0 && r < 2.13 && uDisk > 0.0) {             // fuera de ese anillo el disco no emite
     float hr = r - 1.0;
     float band = smoothstep(0.0, 0.035, hr) * exp(-hr * 3.2);
     float w = 0.12 + 0.88 * pow(abs(p.y) / r, 1.3);
@@ -168,8 +173,9 @@ void main() {
   float k = 0.185 + 0.012 * sin(uClock * 0.07);
   vec2 d = vec2(p.x, p.y / k);
   float rd = length(d);
-  vec3 disk = diskEmit(d, rd) * uDisk;
-  if (r < 1.0 && p.y > 0.0) disk = vec3(0.0);           // la parte trasera queda oculta
+  vec3 disk = vec3(0.0);
+  // la parte trasera queda oculta tras la sombra: ahí ni se calcula
+  if (uDisk > 0.0 && !(r < 1.0 && p.y > 0.0)) disk = diskEmit(d, rd) * uDisk;
   float dalpha = clamp(dot(disk, vec3(0.33)) * 1.2, 0.0, 1.0);
 
   // ── Resplandor y destello anamórfico sobre el plano del disco
@@ -295,18 +301,24 @@ export default function BlackHole({ pulseRef, className = '' }) {
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const coarse = window.matchMedia('(pointer: coarse)').matches
-    let quality = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 1.25)
+    // Resolución de render (px por px CSS). Empieza en la máxima y se ajusta sola.
+    const maxQuality = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 1.25)
+    const minQuality = Math.min(maxQuality, 0.6)
+    let quality = maxQuality
     let cssW = 0
     let cssH = 0
     const mouse = { x: -9999, y: -9999, mass: 0, target: 0 }
 
+    const applySize = () => {
+      canvas.width = Math.max(1, Math.round(cssW * quality))
+      canvas.height = Math.max(1, Math.round(cssH * quality))
+      gl.viewport(0, 0, canvas.width, canvas.height)
+    }
     const resize = () => {
       const r = canvas.getBoundingClientRect()
       cssW = r.width
       cssH = r.height
-      canvas.width = Math.max(1, Math.round(cssW * quality))
-      canvas.height = Math.max(1, Math.round(cssH * quality))
-      gl.viewport(0, 0, canvas.width, canvas.height)
+      applySize()
     }
     resize()
     const ro = new ResizeObserver(resize)
@@ -331,11 +343,81 @@ export default function BlackHole({ pulseRef, className = '' }) {
     let last = performance.now()
     let t = 14 // el disco arranca ya "girando"
     let clock = 0
-    const samples = []
+
+    // ── Resolución dinámica para ir a la frecuencia de la pantalla (hasta 120 fps)
+    // Se mide el intervalo más corto entre frames (= refresco de la pantalla).
+    // Si los frames llegan tarde de forma sostenida, se baja un poco la resolución
+    // del render; si sobra tiempo, se vuelve a subir (sin pasar de un techo que
+    // ya demostró ir lento, para no oscilar).
+    let refresh = 1000 / 60
+    let calib = 12 // primeros frames: solo se mide el refresco de la pantalla
+    let fastest = Infinity
+    let lowN = 0
+    let lowSum = 0
+    const recent = []
+    let slowMs = 0
+    let fastMs = 0
+    let ceiling = maxQuality
+    let lastUp = -1e9
+    let qBeforeUp = maxQuality
+    const setQuality = (q) => {
+      q = Math.round(q * 100) / 100
+      if (q === quality) return
+      quality = q
+      applySize()
+      recent.length = 0
+      slowMs = fastMs = 0
+    }
+    const pace = (now, ms) => {
+      if (calib > 0) {
+        if (ms > 3) fastest = Math.min(fastest, ms)
+        if (--calib === 0 && fastest < Infinity) refresh = Math.max(fastest, 1000 / 121)
+        return
+      }
+      // si aparecen varios frames claramente más rápidos, la pantalla refresca más rápido
+      if (ms > 3 && ms < refresh * 0.9) {
+        lowN++
+        lowSum += ms
+        if (lowN >= 8) {
+          refresh = Math.max(lowSum / lowN, 1000 / 121) // 60, 90, 120, 144 Hz… meta: hasta 120 fps
+          lowN = lowSum = 0
+        }
+      }
+      recent.push(ms)
+      if (recent.length > 20) recent.shift()
+      if (recent.length < 20) return
+      const avg = recent.reduce((a, b) => a + b, 0) / recent.length
+      if (avg > refresh * 1.3) {
+        slowMs += ms
+        fastMs = 0
+      } else {
+        slowMs = 0
+        fastMs = avg < refresh * 1.08 ? fastMs + ms : 0
+      }
+      if (slowMs > 450 && quality > minQuality) {
+        // si acabamos de subir y volvió a ir lento, ese nivel queda como techo
+        if (now - lastUp < 3000) ceiling = qBeforeUp
+        setQuality(Math.max(minQuality, quality * 0.85))
+      } else if (fastMs > 2500 && quality < ceiling) {
+        qBeforeUp = quality
+        lastUp = now
+        setQuality(Math.min(ceiling, quality / 0.85))
+      }
+    }
 
     const draw = (now) => {
+      // calibración (≈0.1 s, tapada por la cortina de la intro): se mide sin dibujar
+      if (calib > 0 && !reduced) {
+        pace(now, now - last)
+        last = now
+        raf = requestAnimationFrame(draw)
+        return
+      }
+      // (antes de dibujar: cambiar el tamaño del canvas lo borra)
+      if (!reduced) pace(now, now - last)
       const dt = Math.min((now - last) / 1000, 0.1)
       last = now
+      raf = 0
       const s = introState(introElapsed(now))
       const fall = fallProgress()
       t += dt * s.speed * (1 + fall * 2.5)
@@ -368,23 +450,13 @@ export default function BlackHole({ pulseRef, className = '' }) {
       gl.uniform1f(u.uZoom, s.zoom)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-      // Calidad adaptable: si el equipo va lento, se dibuja a menor resolución.
-      if (samples.length < 90) {
-        samples.push(dt)
-        if (samples.length === 90) {
-          const avg = samples.slice(30).reduce((a, b) => a + b, 0) / 60
-          if (avg > 0.026 && quality > 0.5) {
-            quality = Math.max(0.5, quality * 0.6)
-            resize()
-          }
-        }
-      }
       if (visible && !document.hidden) raf = requestAnimationFrame(draw)
     }
 
     const start = () => {
       cancelAnimationFrame(raf)
       last = performance.now()
+      recent.length = 0 // la pausa no cuenta como frame lento
       raf = requestAnimationFrame(draw)
     }
 
