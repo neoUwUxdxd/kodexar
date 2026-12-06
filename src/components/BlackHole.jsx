@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { INTRO, introDone, introElapsed, introFinish } from '../intro.js'
 
 // ─────────────────────────────────────────────────────────────
-//  Agujero negro en WebGL (sin librerías): sombra, anillo de fotones,
-//  disco de acreción con efecto Doppler, imagen lensada de la parte
-//  trasera del disco y lente gravitacional sobre estrellas y sobre la
-//  cuadrícula del espacio-tiempo. El cursor también tiene "masa".
+//  Agujero negro cinematográfico en WebGL (sin librerías):
+//  · sombra + doble anillo de fotones
+//  · disco de acreción con filamentos de plasma (ruido 3D sin costuras)
+//    que giran de forma kepleriana, con efecto Doppler (un lado más
+//    brillante y azulado, el otro rojo profundo)
+//  · imagen lensada de la parte trasera del disco (el arco sobre la sombra)
+//  · lente gravitacional sobre estrellas y sobre la cuadrícula del espacio-tiempo
+//  · resplandor, destello horizontal de lente anamórfica, grano de película
+//    y tonemapping ACES. El cursor también tiene "masa".
+//  · secuencia de encendido para la animación de inicio (ver intro.js)
 // ─────────────────────────────────────────────────────────────
 
 const VERT = `
@@ -22,67 +29,93 @@ precision highp float;
 precision mediump float;
 #endif
 
-uniform vec2 uRes;     // tamaño del canvas en px de render
 uniform float uPx;     // px de render por px CSS
-uniform float uTime;
+uniform float uTime;   // tiempo del disco (se acelera durante la intro)
+uniform float uClock;  // tiempo real (grano, parpadeo)
 uniform vec2 uC;       // centro del agujero (px CSS, y hacia arriba)
 uniform float uS;      // radio de la sombra (px CSS)
-uniform vec2 uM;       // cursor (px CSS, y hacia arriba)
+uniform vec2 uM;       // cursor
 uniform float uMm;     // "masa" del cursor 0..1
 uniform float uPulse;  // radiación de Hawking 0..1
+uniform float uLens;   // fuerza de la lente 0..1     (intro)
+uniform float uDisk;   // brillo del disco 0..1       (intro)
+uniform float uFlash;  // destello de encendido 0..1  (intro)
+uniform float uStars;  // estrellas 0..1              (intro)
+uniform float uZoom;   // acercamiento de cámara      (intro)
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
   return fract(p.x * p.y);
 }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+float hash3(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
-float fbm(vec2 p) {
+float noise3(vec3 x) {
+  vec3 i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash3(i), hash3(i + vec3(1.0, 0.0, 0.0)), f.x),
+        mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x),
+        mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+float fbm3(vec3 p) {
   float v = 0.0, a = 0.5;
-  for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+  for (int i = 0; i < 4; i++) { v += a * noise3(p); p = p * 2.02 + vec3(3.1, 1.7, 5.3); a *= 0.5; }
   return v;
 }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
-// 0 = borde frío (rojo profundo) · 1 = interior caliente (blanco cálido)
+// 0 = borde frío (rojo profundo) → 1 = interior caliente (blanco cálido)
 vec3 ramp(float t) {
-  vec3 a = vec3(0.42, 0.07, 0.02);
-  vec3 b = vec3(1.0, 0.52, 0.16);
-  vec3 c = vec3(1.0, 0.92, 0.78);
-  return t < 0.5 ? mix(a, b, t * 2.0) : mix(b, c, (t - 0.5) * 2.0);
+  vec3 c0 = vec3(0.32, 0.05, 0.01);
+  vec3 c1 = vec3(1.0, 0.40, 0.09);
+  vec3 c2 = vec3(1.0, 0.74, 0.40);
+  vec3 c3 = vec3(1.0, 0.95, 0.86);
+  if (t < 0.35) return mix(c0, c1, t / 0.35);
+  if (t < 0.7) return mix(c1, c2, (t - 0.35) / 0.35);
+  return mix(c2, c3, (t - 0.7) / 0.3);
 }
 
-const float INNER = 1.55;
-const float OUTER = 3.6;
+const float INNER = 1.5;
+const float OUTER = 4.2;
 
-float disk(vec2 d, float rd, out float tcol) {
-  float prof = smoothstep(INNER - 0.1, INNER + 0.25, rd) * (1.0 - smoothstep(OUTER * 0.5, OUTER, rd));
-  prof *= pow(INNER / rd, 1.6);
-  float w = 0.5 * pow(INNER / rd, 1.5);          // rotación kepleriana
-  vec2 q = rot(uTime * w) * d;
-  float n = fbm(q * 1.7 + vec2(0.0, rd * 1.3));
-  float bands = 0.72 + 0.28 * sin(rd * 15.0 + n * 6.0);
-  tcol = clamp((OUTER - rd) / (OUTER - INNER), 0.0, 1.0);
-  return prof * (0.4 + 0.95 * n) * bands;
+// Emisión del disco en coordenadas del plano del disco (d) a radio rd.
+vec3 diskEmit(vec2 d, float rd) {
+  if (rd < INNER - 0.15 || rd > OUTER) return vec3(0.0);
+  float prof = smoothstep(INNER - 0.12, INNER + 0.2, rd) * (1.0 - smoothstep(OUTER * 0.42, OUTER, rd));
+  prof *= pow(INNER / rd, 1.25);
+  // rotación kepleriana: el interior gira más rápido que el exterior
+  float th = atan(d.y, d.x) - uTime * 0.85 * pow(INNER / rd, 1.5);
+  vec2 cs = vec2(cos(th), sin(th));
+  float n1 = fbm3(vec3(cs * 1.3, rd * 2.6));            // nubes de plasma
+  float n2 = noise3(vec3(cs * 3.5, rd * 12.0 + 4.0));   // filamentos finos
+  float dens = prof * (0.22 + 1.5 * n1 * n1) * (0.6 + 0.7 * n2);
+  float tcol = clamp((OUTER - rd) / (OUTER - INNER), 0.0, 1.0);
+  float dop = -d.x / rd;                                 // izquierda se acerca
+  float beam = pow(1.0 + 0.42 * dop, 2.6);
+  vec3 c = ramp(tcol * 0.85 + 0.15 * n1);
+  c = mix(c, vec3(0.82, 0.88, 1.0), clamp(dop, 0.0, 1.0) * 0.32 * tcol);
+  c = mix(c, vec3(0.55, 0.1, 0.03), clamp(-dop, 0.0, 1.0) * 0.38);
+  return c * dens * beam;
 }
 
 void main() {
   vec2 fc = gl_FragCoord.xy / uPx;
-  vec2 p = (fc - uC) / uS;
+  float roll = -0.12;                                    // ligera inclinación de cámara
+  vec2 p = rot(roll) * ((fc - uC) / uS);
   float r = length(p);
 
-  // ── Lente gravitacional: posición de origen de la luz (β = θ - θE²/θ)
-  vec2 b = p - p * 2.4 / max(r * r, 0.001);
-  vec2 pm = (fc - uM) / uS;
+  // ── Lente gravitacional: de dónde viene la luz (β = θ - θE²/θ)
+  vec2 b = p - p * (2.6 * uLens) / max(r * r, 0.001);
+  vec2 pm = rot(roll) * ((fc - uM) / uS);
   b -= pm * uMm * 0.07 / (dot(pm, pm) + 0.05);
-  vec2 world = b * uS;
+  vec2 world = rot(-roll) * b * uS * uZoom;
 
-  // ── Cuadrícula del espacio-tiempo (48px, como el diseño original)
+  // ── Cuadrícula del espacio-tiempo (48px)
   vec2 g = world / 48.0;
   vec2 gd = abs(fract(g - 0.5) - 0.5);
 #ifdef GL_OES_standard_derivatives
@@ -92,62 +125,70 @@ void main() {
 #else
   vec2 ln = 1.0 - smoothstep(vec2(0.0), vec2(0.03), gd);
 #endif
-  float grid = max(ln.x, ln.y) * (0.05 + 0.12 * exp(-r * 0.3)) * smoothstep(1.05, 1.4, r);
+  float grid = max(ln.x, ln.y) * (0.04 + 0.1 * exp(-r * 0.3)) * smoothstep(1.05, 1.4, r);
 
-  // ── Estrellas (dos capas), deformadas por la lente
-  float st = 0.0;
-  for (int l = 0; l < 2; l++) {
-    float cs = l == 0 ? 64.0 : 150.0;
+  // ── Estrellas (tres capas) deformadas por la lente
+  vec3 st = vec3(0.0);
+  for (int l = 0; l < 3; l++) {
+    float cs = l == 0 ? 52.0 : (l == 1 ? 110.0 : 240.0);
     vec2 sp = world / cs;
     vec2 id = floor(sp);
     vec2 f = fract(sp) - 0.5;
     float h = hash(id + float(l) * 17.0);
     vec2 off = (vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5) * 0.7;
     float dd = length(f - off) * cs;
-    float size = mix(0.5, l == 0 ? 1.1 : 1.8, hash(id + 1.3));
-    float tw = 0.55 + 0.45 * sin(uTime * (0.8 + h * 2.5) + h * 40.0);
-    st += step(0.7, h) * tw * exp(-dd * dd / (size * size));
+    float size = mix(0.45, l == 2 ? 2.2 : 1.2, hash(id + 1.3));
+    float tw = 0.55 + 0.45 * sin(uClock * (0.8 + h * 2.5) + h * 40.0);
+    float hue = hash(id + 9.1);
+    vec3 sc = hue > 0.85 ? vec3(1.0, 0.72, 0.45) : (hue < 0.15 ? vec3(0.7, 0.8, 1.0) : vec3(1.0, 0.96, 0.9));
+    st += sc * step(0.72, h) * tw * exp(-dd * dd / (size * size));
   }
+  vec3 bg = (st + grid * vec3(1.0, 0.8, 0.58)) * uStars * smoothstep(1.0, 1.03, r);
 
-  vec3 bg = st * vec3(1.0, 0.95, 0.88) + grid * vec3(1.0, 0.8, 0.58);
-  bg *= smoothstep(1.0, 1.04, r);
-
-  // ── Imagen lensada de la parte trasera del disco (el arco sobre la sombra)
-  float halo = 0.0;
+  // ── Arco lensado: la parte trasera del disco doblada sobre la sombra
+  vec3 halo = vec3(0.0);
   if (r > 1.0) {
     float hr = r - 1.0;
-    float band = exp(-hr * 2.8) * smoothstep(0.0, 0.05, hr);
-    float vert = 0.22 + 0.78 * abs(p.y) / r;
-    float rdh = INNER + 0.05 + hr * 2.0;
-    float tc;
-    float e = disk(normalize(p) * rdh, rdh, tc);
-    halo = band * vert * (0.3 + e * 1.5);
+    float band = smoothstep(0.0, 0.035, hr) * exp(-hr * 3.2);
+    float w = 0.12 + 0.88 * pow(abs(p.y) / r, 1.3);
+    if (p.y < 0.0) w *= 0.5;                            // imagen inferior, más tenue
+    float rdh = INNER + hr * 2.4;
+    vec2 dh = normalize(p) * rdh;
+    dh.y = abs(dh.y);
+    halo = diskEmit(dh, rdh) * band * w * 2.1;
   }
 
-  // ── Anillo de fotones
-  float pr = exp(-pow((r - 1.015) / 0.013, 2.0)) * (1.0 + uPulse * 2.5);
-  float glow = exp(-pow((r - 1.0) / 0.09, 2.0)) * 0.22;
+  // ── Doble anillo de fotones (más brillante del lado que se acerca)
+  float side = 1.0 + 0.35 * (-p.x / max(r, 0.001));
+  float ring = exp(-pow((r - 1.02) / 0.012, 2.0)) + 0.9 * exp(-pow((r - 1.005) / 0.004, 2.0));
+  ring *= side * (1.0 + uPulse * 2.5);
+  float ringGlow = step(1.0, r) * exp(-(r - 1.0) * 5.0) * 0.16 * side;
 
   // ── Disco de acreción visto casi de canto
-  float k = 0.17;
+  float k = 0.185 + 0.012 * sin(uClock * 0.07);
   vec2 d = vec2(p.x, p.y / k);
   float rd = length(d);
-  float tcol;
-  float di = disk(d, rd, tcol);
-  if (r < 1.0 && p.y > 0.0) di = 0.0;            // la parte trasera queda tras la sombra
-  float dop = -d.x / max(rd, 0.001);              // lado izquierdo se acerca → más brillante y azulado
-  di *= 1.0 + 0.6 * dop;
-  vec3 dcol = ramp(tcol);
-  dcol = mix(dcol, vec3(0.78, 0.86, 1.0), clamp(dop, 0.0, 1.0) * 0.35);
-  dcol = mix(dcol, vec3(0.75, 0.18, 0.05), clamp(-dop, 0.0, 1.0) * 0.3);
+  vec3 disk = diskEmit(d, rd) * uDisk;
+  if (r < 1.0 && p.y > 0.0) disk = vec3(0.0);           // la parte trasera queda oculta
+  float dalpha = clamp(dot(disk, vec3(0.33)) * 1.2, 0.0, 1.0);
+
+  // ── Resplandor y destello anamórfico sobre el plano del disco
+  float haze = exp(-abs(p.y) * 5.0) * exp(-max(abs(p.x) - 1.0, 0.0) * 0.6) * 0.07;
+  float flare = exp(-abs(p.y) * 60.0) * exp(-abs(p.x) * 0.2) * 0.13;
 
   vec3 col = bg;
-  col += halo * ramp(0.78) * 1.1;
-  col += (pr * 1.3 + glow) * vec3(1.0, 0.9, 0.74);
-  col = col * (1.0 - clamp(di * 0.8, 0.0, 1.0)) + dcol * di * 1.6;
-  col *= 1.0 + uPulse * 0.5;
+  col += halo * uDisk;
+  col += vec3(1.0, 0.86, 0.66) * (ring * 1.4 + ringGlow) * max(uDisk, uFlash);
+  col += (vec3(1.0, 0.6, 0.28) * haze + vec3(1.0, 0.8, 0.58) * flare) * uDisk;
+  col = col * (1.0 - dalpha * 0.9) + disk * 1.7;
+  // destello de encendido (intro)
+  col += vec3(1.0, 0.9, 0.76) * uFlash * (exp(-max(r - 1.0, 0.0) * 1.4) * 1.6 + exp(-abs(p.y) * 18.0) * 0.6);
+  col *= 1.0 + uPulse * 0.4;
 
-  col = 1.0 - exp(-col * 1.3);
+  // Tonemapping cinematográfico (ACES) + grano de película
+  col *= 1.05;
+  col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
+  col += (hash(fc + fract(uClock * 7.13) * vec2(311.0, 173.0)) - 0.5) * 0.026;
   gl_FragColor = vec4(col, 1.0);
 }
 `
@@ -170,14 +211,47 @@ export function holeGeometry(w, h) {
   return { x: w * 0.5, y: 200, s: Math.max(46, Math.min(w * 0.14, 74)) }
 }
 
+// Encuadre de la intro: centrado y más grande.
+function introGeometry(w, h) {
+  return { x: w * 0.5, y: h * 0.44, s: Math.min(w * 0.11, h * 0.13) }
+}
+
+const clamp01 = (x) => Math.min(1, Math.max(0, x))
+const smooth = (a, b, x) => {
+  const t = clamp01((x - a) / (b - a))
+  return t * t * (3 - 2 * t)
+}
+const easeOut = (t) => 1 - Math.pow(1 - t, 3)
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+const lerp = (a, b, t) => a + (b - a) * t
+
+// Estado de la secuencia de encendido a los `e` ms de la intro.
+function introState(e) {
+  if (!Number.isFinite(e)) return { stars: 1, lens: 1, grow: 1, flash: 0, disk: 1, speed: 1, zoom: 1, cam: 1 }
+  return {
+    stars: smooth(0, 800, e),
+    lens: smooth(300, 1900, e),
+    grow: 0.06 + 0.94 * easeOut(smooth(250, 1900, e)),
+    flash: Math.exp(-Math.pow((e - 1850) / 230, 2)),
+    disk: smooth(1650, 2700, e),
+    speed: 1 + 9 * (1 - smooth(1700, 3700, e)),
+    zoom: 1 + 1.3 * (1 - easeOut(smooth(0, 3200, e))),
+    cam: easeInOut(smooth(INTRO.camera, INTRO.total - 300, e)),
+  }
+}
+
 export default function BlackHole({ pulseRef, className = '' }) {
   const canvasRef = useRef(null)
   const [fallback, setFallback] = useState(false)
 
   useEffect(() => {
+    if (fallback) introFinish()
+  }, [fallback])
+
+  useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' })
+    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' })
     if (!gl) {
       setFallback(true)
       return
@@ -185,11 +259,11 @@ export default function BlackHole({ pulseRef, className = '' }) {
     gl.getExtension('OES_standard_derivatives')
     const vs = compile(gl, gl.VERTEX_SHADER, VERT)
     const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG)
-    const prog = gl.createProgram()
     if (!vs || !fs) {
       setFallback(true)
       return
     }
+    const prog = gl.createProgram()
     gl.attachShader(prog, vs)
     gl.attachShader(prog, fs)
     gl.linkProgram(prog)
@@ -207,7 +281,10 @@ export default function BlackHole({ pulseRef, className = '' }) {
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
 
     const u = Object.fromEntries(
-      ['uRes', 'uPx', 'uTime', 'uC', 'uS', 'uM', 'uMm', 'uPulse'].map((n) => [n, gl.getUniformLocation(prog, n)]),
+      ['uPx', 'uTime', 'uClock', 'uC', 'uS', 'uM', 'uMm', 'uPulse', 'uLens', 'uDisk', 'uFlash', 'uStars', 'uZoom'].map((n) => [
+        n,
+        gl.getUniformLocation(prog, n),
+      ]),
     )
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -215,7 +292,6 @@ export default function BlackHole({ pulseRef, className = '' }) {
     let quality = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 1.25)
     let cssW = 0
     let cssH = 0
-    let geom = holeGeometry(1, 1)
     const mouse = { x: -9999, y: -9999, mass: 0, target: 0 }
 
     const resize = () => {
@@ -225,7 +301,6 @@ export default function BlackHole({ pulseRef, className = '' }) {
       canvas.width = Math.max(1, Math.round(cssW * quality))
       canvas.height = Math.max(1, Math.round(cssH * quality))
       gl.viewport(0, 0, canvas.width, canvas.height)
-      geom = holeGeometry(cssW, cssH)
     }
     resize()
     const ro = new ResizeObserver(resize)
@@ -237,7 +312,9 @@ export default function BlackHole({ pulseRef, className = '' }) {
       mouse.y = r.bottom - e.clientY
       mouse.target = e.clientY > r.top && e.clientY < r.bottom ? 1 : 0
     }
-    const onLeave = () => { mouse.target = 0 }
+    const onLeave = () => {
+      mouse.target = 0
+    }
     if (!coarse) {
       window.addEventListener('pointermove', onMove, { passive: true })
       document.addEventListener('pointerleave', onLeave)
@@ -246,24 +323,41 @@ export default function BlackHole({ pulseRef, className = '' }) {
     let raf = 0
     let visible = true
     let last = performance.now()
-    let t = 14 // arranca con el disco ya "girando"
+    let t = 14 // el disco arranca ya "girando"
+    let clock = 0
     const samples = []
 
     const draw = (now) => {
       const dt = Math.min((now - last) / 1000, 0.1)
       last = now
-      t += dt
-      mouse.mass += (mouse.target - mouse.mass) * Math.min(dt * 4, 1)
+      const s = introState(introElapsed(now))
+      t += dt * s.speed
+      clock += dt
+      const inIntro = !introDone()
+      mouse.mass += ((inIntro ? 0 : mouse.target) - mouse.mass) * Math.min(dt * 4, 1)
       if (pulseRef) pulseRef.current = Math.max(0, (pulseRef.current || 0) - dt * 1.6)
 
-      gl.uniform2f(u.uRes, canvas.width, canvas.height)
+      // Cámara: del encuadre de la intro a la posición final, con una deriva muy lenta.
+      const fin = holeGeometry(cssW, cssH)
+      const ini = introGeometry(cssW, cssH)
+      const drift = reduced ? 0 : 1
+      const gx = lerp(ini.x, fin.x, s.cam) + Math.sin(clock * 0.11) * 4 * drift
+      const gy = lerp(ini.y, fin.y, s.cam) + Math.cos(clock * 0.09) * 3 * drift
+      const gs = lerp(ini.s, fin.s, s.cam) * s.grow
+
       gl.uniform1f(u.uPx, quality)
       gl.uniform1f(u.uTime, t)
-      gl.uniform2f(u.uC, geom.x, cssH - geom.y)
-      gl.uniform1f(u.uS, geom.s)
+      gl.uniform1f(u.uClock, clock)
+      gl.uniform2f(u.uC, gx, cssH - gy)
+      gl.uniform1f(u.uS, gs)
       gl.uniform2f(u.uM, mouse.x, mouse.y)
       gl.uniform1f(u.uMm, mouse.mass)
       gl.uniform1f(u.uPulse, pulseRef?.current || 0)
+      gl.uniform1f(u.uLens, s.lens)
+      gl.uniform1f(u.uDisk, s.disk)
+      gl.uniform1f(u.uFlash, s.flash)
+      gl.uniform1f(u.uStars, s.stars)
+      gl.uniform1f(u.uZoom, s.zoom)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
 
       // Calidad adaptable: si el equipo va lento, se dibuja a menor resolución.
@@ -297,7 +391,9 @@ export default function BlackHole({ pulseRef, className = '' }) {
       })
       io.observe(canvas)
     }
-    const onVis = () => { if (!document.hidden && visible) start() }
+    const onVis = () => {
+      if (!document.hidden && visible) start()
+    }
     document.addEventListener('visibilitychange', onVis)
 
     return () => {

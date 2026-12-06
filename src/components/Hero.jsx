@@ -196,7 +196,7 @@ export default function Hero() {
       >
         <BlackHole pulseRef={pulse} className="absolute inset-0 size-full" />
         {/* protege la lectura del texto en escritorio */}
-        <div className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(3,3,4,.85)_0%,rgba(3,3,4,.55)_38%,transparent_58%)] lg:block" />
+        <div className="hero-shade absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(3,3,4,.85)_0%,rgba(3,3,4,.55)_38%,transparent_58%)] lg:block" />
         {bursts.map((b) => (
           <span key={b.id} className="absolute" style={{ left: b.x, top: b.y }}>
             <span
@@ -214,7 +214,7 @@ export default function Hero() {
         ))}
       </div>
 
-      <div className="relative mx-auto max-w-6xl">
+      <div className="hero-content relative mx-auto max-w-6xl">
         <Reveal>
         <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-black/50 px-3 py-1.5 font-mono text-xs text-mute backdrop-blur">
           <span className="text-[var(--accent)] transition-colors">◉</span> {tab.div.label} <span className="hidden text-white/20 sm:inline">|</span> <span className="hidden sm:inline">{BRAND.role}</span>

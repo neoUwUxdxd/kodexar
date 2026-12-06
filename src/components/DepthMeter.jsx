@@ -94,7 +94,7 @@ export default function DepthMeter() {
   return (
     <>
       {/* Línea vertical de profundidad */}
-      <div aria-hidden="true" className="pointer-events-none fixed top-[42%] left-[78px] z-40 hidden h-[40vh] w-px -translate-y-1/2 min-[1440px]:block">
+      <div aria-hidden="true" className="depth-ui pointer-events-none fixed top-[42%] left-[78px] z-40 hidden h-[40vh] w-px -translate-y-1/2 min-[1440px]:block">
         <span className="absolute inset-0 bg-gradient-to-b from-white/10 via-amber/30 to-ember/60" />
         <span
           className="absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-horizon shadow-[0_0_14px_#FFB454]"
@@ -105,7 +105,7 @@ export default function DepthMeter() {
       </div>
 
       {/* Instrumento: distancia al horizonte, tiempo local y sonido */}
-      <div className="fixed bottom-4 left-2 z-40 hidden w-[124px] rounded-xl border border-line bg-black/70 p-2 font-mono text-[9px] text-mute backdrop-blur-md min-[1440px]:block">
+      <div className="depth-ui fixed bottom-4 left-2 z-40 hidden w-[124px] rounded-xl border border-line bg-black/70 p-2 font-mono text-[9px] text-mute backdrop-blur-md min-[1440px]:block">
         <p>DIST. AL HORIZONTE</p>
         <p className={`mt-0.5 text-sm font-bold tabular-nums ${atHorizon ? 'text-amber' : 'text-horizon'}`} aria-live="off">
           {atHorizon ? 'HORIZONTE' : `${km.toLocaleString('es-MX')} km`}

@@ -282,3 +282,60 @@
   from { transform: translate(-50%, -50%) scale(1); opacity: 0.9; box-shadow: 0 0 30px 6px rgba(255, 169, 77, 0.6); }
   to { transform: translate(-50%, -50%) scale(3.2); opacity: 0; box-shadow: 0 0 10px 2px rgba(255, 169, 77, 0); }
 }
+
+/* ── Animación de inicio (ver components/Intro.jsx e intro.js) ── */
+html[data-intro] {
+  overflow: hidden;
+}
+header,
+.hero-content,
+.hero-shade,
+.depth-ui {
+  transition:
+    opacity 1.1s ease,
+    transform 1.3s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 1.1s ease;
+}
+.hero-content {
+  transition-delay: 0.15s;
+}
+html[data-intro] header,
+html[data-intro] .hero-content,
+html[data-intro] .depth-ui {
+  opacity: 0;
+  transform: translateY(16px);
+  filter: blur(8px);
+  pointer-events: none;
+}
+html[data-intro] header {
+  transform: translateY(-16px);
+}
+html[data-intro] .hero-shade {
+  opacity: 0;
+}
+.intro-title {
+  --intro-h: max(100svh, 640px);
+  top: calc(var(--intro-h) * 0.44 + min(11vw, var(--intro-h) * 0.13) * 2.35);
+}
+@keyframes intro-curtain {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes intro-letter {
+  from { opacity: 0; transform: translateY(14px) scale(1.15, 1.6); filter: blur(10px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes intro-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes intro-out {
+  from { opacity: 1; transform: none; filter: none; }
+  to { opacity: 0; transform: scale(0.94); filter: blur(8px); }
+}
+.cosmos {
+  transition: opacity 1.6s ease;
+}
+html[data-intro] .cosmos {
+  opacity: 0;
+}

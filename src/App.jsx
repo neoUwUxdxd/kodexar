@@ -11,6 +11,7 @@ import Checkout from './components/Checkout.jsx'
 import { Reveal } from './components/ui.jsx'
 import Cosmos from './components/Cosmos.jsx'
 import DepthMeter from './components/DepthMeter.jsx'
+import Intro from './components/Intro.jsx'
 
 function Footer() {
   return (
@@ -50,6 +51,7 @@ export default function App() {
   return (
     <CurrencyProvider>
       <Cosmos />
+      <Intro />
       <Navbar />
       <DepthMeter />
       <main>
